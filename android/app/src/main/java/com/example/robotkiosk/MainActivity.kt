@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.text.InputType
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
@@ -132,6 +133,51 @@ class MainActivity : Activity() {
         })
         loadKiosk()
         scanner.start()
+    }
+
+    // ---------------------------------------------------------------- 端末管理（jp.nestbits.kiosk）の隠し操作
+    // 端末管理アプリは、キオスク動作中なら画面の四隅に透明なボタンを重ねて「右下・左下・右下・左下」を
+    // 約 3 秒以内に押すと管理画面を開く。キオスクが止まっているときはその重ねボタンが無いので、
+    // 同じ押し方をこのアプリでも見張り、端末管理アプリの画面（HomeActivity。管理画面への入口）を開く。
+    private val adminSequence = listOf("BR", "BL", "BR", "BL")
+    private var adminStep = 0
+    private var adminFirstAt = 0L
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) watchAdminCorner(ev.rawX, ev.rawY)
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun watchAdminCorner(x: Float, y: Float) {
+        val dm = resources.displayMetrics
+        val size = CORNER_DP * dm.density
+        val corner = when {
+            y < dm.heightPixels - size -> null
+            x < size -> "BL"
+            x > dm.widthPixels - size -> "BR"
+            else -> null
+        }
+        val now = System.currentTimeMillis()
+        if (adminStep > 0 && now - adminFirstAt > ADMIN_TIMEOUT_MS) adminStep = 0
+        if (corner == null) { adminStep = 0; return }
+        if (corner == adminSequence[adminStep]) {
+            if (adminStep == 0) adminFirstAt = now
+            if (++adminStep == adminSequence.size) { adminStep = 0; openDeviceAdmin() }
+        } else {
+            // 押し間違えたら、いまの角を 1 つ目としてやり直す
+            adminStep = if (corner == adminSequence[0]) 1 else 0
+            adminFirstAt = now
+        }
+    }
+
+    private fun openDeviceAdmin() {
+        val i = Intent().setClassName(ADMIN_PACKAGE, "$ADMIN_PACKAGE.ui.HomeActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // ロックタスク中は、端末管理アプリが許可されていないと開けないので、その場合はアプリの固定を外してから開く
+        runCatching { startActivity(i) }.onFailure {
+            android.util.Log.w("RobotKiosk", "device admin open failed: ${it.message}")
+            runCatching { stopLockTask(); startActivity(i) }
+        }
     }
 
     /** QR リーダーで読んだ文字列を画面（kiosk.html）に渡す */
@@ -326,6 +372,9 @@ class MainActivity : Activity() {
 
     companion object {
         const val DEFAULT_API = "https://robot-kiosk.rione.workers.dev"
+        private const val ADMIN_PACKAGE = "jp.nestbits.kiosk"
+        private const val CORNER_DP = 48f          // 端末管理アプリの四隅ボタンと同じ大きさ（hotspot_dp の初期値）
+        private const val ADMIN_TIMEOUT_MS = 3029L // 端末管理アプリの設定（sequence_timeout_ms）と同じ
         private val SAMPLE_JSON = """
             {"eventName":"テスト印刷","ticket":{"no":"A-000","booth":"A","slot":"14:00","adults":1,"children":1,
              "people":2,"gatherAt":"13:55","issuedAt":${System.currentTimeMillis()},"source":"kiosk"},
