@@ -1,0 +1,28 @@
+# 受付データ・依存物
+data/
+node_modules/
+
+# Android のビルド結果と PC ごとの設定
+android/.gradle/
+android/build/
+android/app/build/
+android/.kotlin/
+android/local.properties
+android/captures/
+*.apk
+*.aab
+*.keystore
+*.jks
+.idea/
+*.iml
+
+# 動作確認のスクリーンショット・一時ファイル
+/*.png
+*.before-*.html
+*.bak
+*.tmp
+
+# 秘密の値（トークンなど）を置くファイル
+.env*
+.dev.vars
+.prod-tokens

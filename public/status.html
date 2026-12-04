@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>呼出状況 | ロボット体験</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/common.css">
+<style>
+  body { max-width: 520px; margin: 0 auto; }
+  header { background: var(--navy); color: #fff; padding: 14px 18px; }
+  header small { opacity: .85; }
+  header div { font-size: 20px; font-weight: 800; }
+  main { padding: 16px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 18px; text-align: center; margin-bottom: 14px; }
+  .label { color: var(--muted); font-size: 14px; }
+  .no { font-size: 64px; font-weight: 600; line-height: 1.1; }
+  .band { display: inline-block; background: var(--navy); color: #fff; padding: 3px 14px; font-weight: 700; }
+  .status { border-radius: 10px; padding: 18px; text-align: center; font-size: 22px; font-weight: 800; margin-bottom: 14px; }
+  .status small { display: block; font-size: 15px; font-weight: 400; margin-top: 6px; }
+  .s-waiting { background: #fff; border: 2px solid var(--navy); color: var(--navy); }
+  .s-called { background: var(--cyan); color: #06223a; animation: pulse 1.2s infinite; }
+  .s-playing { background: var(--green); color: #fff; }
+  .s-done, .s-cancelled, .s-absent { background: #d5dae3; color: #444; }
+  @keyframes pulse { 50% { filter: brightness(1.15); } }
+  table { width: 100%; font-size: 15px; border-collapse: collapse; }
+  td { padding: 6px 0; border-bottom: 1px solid #eef0f4; text-align: left; }
+  td:first-child { color: var(--muted); width: 80px; }
+  .notes { font-size: 13px; color: var(--muted); line-height: 1.7; }
+  .updated { font-size: 12px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<header><small id="ev"></small><div>ロボット体験 呼出状況</div></header>
+<main id="main">読み込み中…</main>
+<script src="/common.js"></script>
+<script>
+'use strict';
+const id = new URLSearchParams(location.search).get('t');
+let lastStatus = null;
+
+async function load() {
+  const main = document.getElementById('main');
+  try {
+    const d = await App.api(`/api/tickets/${encodeURIComponent(id)}`);
+    const t = d.ticket;
+    document.getElementById('ev').textContent = `[${d.eventName}]`;
+    let msg, sub = '';
+    switch (t.status) {
+      case 'waiting':
+        msg = d.ahead > 0 ? `あと ${d.ahead} 組でお呼びします` : 'まもなくお呼びします';
+        sub = t.slot ? `${t.gatherAt} までにブース ${t.booth} の前へお越しください` : '番号が呼び出されたらブースへお越しください';
+        break;
+      case 'called': msg = `お呼び出し中です！`; sub = `整理券を持ってブース ${t.booth} へお越しください`; break;
+      case 'playing': msg = '体験中です'; break;
+      case 'done': msg = '体験は終了しました'; sub = 'ご参加ありがとうございました'; break;
+      case 'absent': msg = '呼び出し時にいらっしゃらなかったため保留中です'; sub = 'ブースの係員にお声がけください'; break;
+      case 'cancelled': msg = 'この整理券は取り消されました'; break;
+    }
+    if (lastStatus && lastStatus !== 'called' && t.status === 'called' && navigator.vibrate) navigator.vibrate([300, 150, 300]);
+    lastStatus = t.status;
+    main.innerHTML = `
+      <div class="card">
+        <div class="label">整理券番号</div>
+        <div class="no num">${App.esc(t.no)}</div>
+        <div class="band">ブース ${App.esc(t.booth)}　${t.slot ? t.slot + '〜' : '順番待ち'}　${t.people}名</div>
+      </div>
+      <div class="status s-${t.status}">${msg}<small>${App.esc(sub)}</small></div>
+      <div class="card" style="text-align:left">
+        <table>
+          <tr><td>体験</td><td>[${App.esc(d.booth.name)}]（約${d.booth.minutes}分）</td></tr>
+          <tr><td>呼出中</td><td class="num">ブース ${App.esc(t.booth)}：${App.esc(d.nowCalling || '—')}</td></tr>
+          <tr><td>発券</td><td class="num">${App.hm(t.issuedAt)}</td></tr>
+        </table>
+      </div>
+      <div class="notes">${(d.notes || []).map((n) => '・' + App.esc(n)).join('<br>')}</div>
+      <p class="updated">${App.nowHm()} 更新（自動で更新されます）</p>`;
+  } catch (e) {
+    main.innerHTML = `<div class="card">${App.esc(e.message)}</div>`;
+  }
+}
+load();
+setInterval(load, 10000);
+</script>
+</body>
+</html>

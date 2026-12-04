@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>ロボット体験 整理券（セルフ発券）</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="common.css">
+<style>
+  html { font-size: min(3.7vw, 2.1vh); }
+  body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; user-select: none; }
+  header { background: var(--navy); color: #fff; padding: 1.1rem 1.6rem; display: flex; align-items: center; justify-content: space-between; }
+  header .ev { font-size: .75rem; opacity: .85; }
+  header .tt { font-size: 1.5rem; font-weight: 800; white-space: nowrap; }
+  header .clock { font-size: 2rem; font-weight: 600; }
+  .steps { display: flex; gap: .4rem; }
+  .steps span { white-space: nowrap; font-size: .8rem; background: #fff; color: var(--navy); border-radius: 1rem; padding: .15rem .7rem; font-weight: 700; opacity: .9; }
+  .steps span.on { background: var(--yellow); }
+  main { flex: 1; padding: 1.4rem 1.6rem; display: flex; flex-direction: column; overflow: hidden; }
+  h1 { font-size: 1.9rem; margin: .4rem 0 1rem; }
+  h2 { font-size: 1.3rem; margin: 0 0 .6rem; display: flex; justify-content: space-between; align-items: baseline; }
+  h2 small { font-size: .8rem; color: var(--muted); font-weight: 400; }
+  .chip { display: inline-block; background: var(--navy); color: #fff; font-size: .85rem; padding: .15rem .6rem; border-radius: .3rem; font-weight: 700; }
+  .sub { color: var(--muted); font-size: .9rem; margin: -.6rem 0 1rem; }
+  .booth { display: flex; background: #fff; border: 1px solid var(--line); border-radius: .5rem; margin-bottom: .8rem; overflow: hidden; text-align: left; width: 100%; padding: 0; color: inherit; box-shadow: 0 2px 0 rgba(0,0,0,.05); }
+  .booth .letter { background: var(--navy); color: #fff; width: 5rem; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 2.6rem; font-weight: 700; padding: .6rem 0; }
+  .booth .letter small { font-size: .7rem; font-weight: 400; }
+  .booth .body { flex: 1; padding: .8rem 1rem; }
+  .booth .name { font-size: 1.35rem; font-weight: 700; }
+  .booth .meta { font-size: .85rem; color: var(--muted); }
+  .booth .meta b { color: var(--text); font-size: 1.2rem; }
+  .booth .arrow { align-self: center; padding: 0 1rem; color: var(--muted); font-size: 1.4rem; }
+  .booth:disabled { opacity: .5; }
+  .badge { display: inline-block; font-size: .7rem; padding: .05rem .45rem; border-radius: .25rem; color: #fff; vertical-align: .25rem; margin-left: .3rem; font-weight: 700; }
+  .b-playing { background: var(--cyan); } .b-idle { background: var(--green); } .b-prep { background: var(--purple); } .b-stopped { background: var(--gray); }
+  .soon { width: 100%; display: flex; justify-content: space-between; align-items: center; background: var(--yellow); border: 1px solid #d8b414; border-radius: .5rem; padding: 1.1rem 1.2rem; text-align: left; color: inherit; }
+  .soon .big { font-size: 1.6rem; font-weight: 800; }
+  .soon .s { font-size: .85rem; }
+  .or { display: flex; align-items: center; gap: .8rem; color: var(--muted); font-size: .85rem; margin: 1.2rem 0 .8rem; }
+  .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; overflow-y: auto; padding-bottom: .5rem; }
+  .slot { background: #fff; border: 1px solid #b9c1cf; border-radius: .4rem; padding: .7rem 0 .5rem; color: inherit; }
+  .slot .t { font-size: 1.5rem; font-weight: 600; }
+  .slot .r { font-size: .75rem; color: var(--muted); }
+  .slot.few .r { background: var(--yellow); color: #000; border-radius: .2rem; display: inline-block; padding: 0 .4rem; }
+  .slot:disabled { background: #d5dae3; opacity: 1; color: #8a93a3; }
+  .counter { background: #fff; border: 1px solid var(--line); border-radius: .5rem; padding: 1.4rem; text-align: center; }
+  .counter .row { display: flex; align-items: center; justify-content: center; gap: 2rem; }
+  .counter button { width: 4.5rem; height: 4.5rem; font-size: 2.4rem; border-radius: .4rem; }
+  .counter .n { font-size: 5rem; font-weight: 600; min-width: 5rem; }
+  .counter .n small { font-size: 1.3rem; }
+  .counter .hint { color: var(--muted); font-size: .85rem; margin-top: .4rem; }
+  .confirm { background: #fff; border: 1px solid var(--line); border-radius: .5rem; }
+  .confirm .r { display: flex; align-items: center; padding: .9rem 1rem; border-bottom: 1px solid #e3e7ee; }
+  .confirm .r .k { width: 5rem; color: var(--muted); font-size: .85rem; }
+  .confirm .r .v { flex: 1; font-size: 1.3rem; font-weight: 700; }
+  .confirm .r button { font-size: .8rem; padding: .3rem .8rem; }
+  .confirm .foot { background: #eef1f6; padding: .5rem 1rem; font-size: .85rem; border-radius: 0 0 .5rem .5rem; }
+  .check { display: flex; align-items: center; gap: .8rem; background: #fff; border: 1px solid var(--line); border-radius: .5rem; padding: .9rem 1rem; margin-top: 1rem; font-size: .95rem; }
+  .check input { width: 1.6rem; height: 1.6rem; }
+  .spacer { flex: 1; }
+  .big-btn { width: 100%; font-size: 1.6rem; padding: 1.1rem; border-radius: .5rem; font-weight: 800; }
+  .back { margin-top: .7rem; background: none; border: 0; color: var(--muted); font-size: 1rem; padding: .6rem; }
+  .done-card { background: #fff; border: 1px solid var(--line); border-radius: .5rem; padding: 1.2rem; text-align: center; }
+  .done-card .no { font-size: 6rem; font-weight: 600; line-height: 1.1; }
+  .done-card .band { display: inline-block; background: var(--navy); color: #fff; padding: .2rem 1rem; font-weight: 700; font-size: 1.3rem; }
+  .info { background: #fff; border: 1px solid var(--line); border-radius: .5rem; padding: .8rem 1rem; margin-top: 1rem; font-size: .9rem; line-height: 1.7; }
+  .take { background: var(--navy); color: #fff; text-align: center; font-size: 1.4rem; font-weight: 700; padding: 1rem; border-radius: .5rem; }
+  .paused { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 1.8rem; font-weight: 800; color: var(--navy); }
+  .paused small { font-size: 1rem; color: var(--muted); font-weight: 400; margin-top: 1rem; }
+  /* 最初の画面（体験をえらぶ）: ブースのカードで画面の残りを埋める */
+  /* 最初の画面（体験をえらぶ）: ブースのカードで画面の残りを埋める（古い WebView でも効くよう gap は使わない） */
+  .booths { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .booths .booth { flex: 1 1 0; position: relative; margin: 0 0 1.1rem; min-height: 0; border-radius: .8rem; border-width: 2px; box-shadow: 0 .25rem 0 rgba(0,0,0,.08); }
+  /* 古い WebView の button は flex の子を縦に伸ばせないので、中身を絶対配置の箱に入れる */
+  .booths .booth .in { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: stretch; }
+  .booths .booth:last-child { margin-bottom: 0; }
+  .booths .booth:active:not(:disabled) { transform: translateY(.15rem); box-shadow: none; }
+  .booths .booth .letter { width: 9rem; align-self: stretch; font-size: 6.5rem; line-height: 1; }
+  .booths .booth .letter small { font-size: 1.3rem; margin-bottom: .4rem; }
+  .booths .booth .body { display: flex; flex-direction: column; justify-content: center; padding: 1rem 1.6rem; }
+  .booths .booth .name { font-size: 2.1rem; line-height: 1.2; margin-bottom: .6rem; } /* 長い体験名でも 2 行に収まるように */
+  .booths .badge { font-size: 1.2rem; padding: .15rem .7rem; vertical-align: .5rem; margin-left: .6rem; border-radius: .35rem; }
+  .booths .booth .meta { font-size: 1.3rem; }
+  .booths .booth .meta span { display: block; margin-top: .3rem; }
+  .booths .booth .meta b { font-size: 2.2rem; margin-left: .5rem; }
+  .booths .booth .go { align-self: center; margin-right: 1.4rem; background: var(--green); color: #fff; font-size: 1.6rem; font-weight: 800; padding: .8rem 1.4rem; border-radius: .6rem; white-space: nowrap; }
+  .booths .booth:disabled .go { background: var(--gray); }
+  /* 2 枚目（いつ体験しますか？）: 画面全体を使う。古い WebView（Chrome 66）でも効くよう flex の gap は使わない */
+  .s2 .picked { display: flex; align-items: stretch; background: #fff; border: 2px solid var(--line); border-radius: .8rem; overflow: hidden; }
+  .s2 .picked .letter { background: var(--navy); color: #fff; width: 6.5rem; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 3.6rem; font-weight: 700; line-height: 1; padding: .6rem 0; }
+  .s2 .picked .letter small { font-size: .9rem; font-weight: 400; margin-bottom: .3rem; }
+  .s2 .picked .nm { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: .6rem 1.2rem; font-size: 2rem; font-weight: 800; }
+  .s2 .picked .nm small { font-size: 1rem; font-weight: 400; color: var(--muted); margin-top: .2rem; }
+  .s2 h1 { font-size: 2.4rem; margin: 1.1rem 0 .9rem; }
+  .s2 .soon { padding: 1.5rem 1.6rem; border-width: 2px; border-radius: .8rem; box-shadow: 0 .25rem 0 rgba(0,0,0,.08); }
+  .s2 .soon .big { font-size: 2.4rem; }
+  .s2 .soon .s { font-size: 1.15rem; margin-top: .2rem; }
+  .s2 .soon .est { text-align: right; font-size: 1.1rem; }
+  .s2 .soon .est b { display: block; font-size: 2.6rem; line-height: 1.1; }
+  .s2 .or { font-size: 1.15rem; margin: 1.3rem 0 .9rem; }
+  .s2 .slots { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .s2 .grid { grid-template-columns: repeat(3, 1fr); grid-gap: .8rem; grid-auto-rows: minmax(6.8rem, 1fr); min-height: 100%; padding-bottom: 0; overflow: visible; }
+  .s2 .slot { border-width: 2px; border-radius: .7rem; padding: .4rem 0; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 .2rem 0 rgba(0,0,0,.06); }
+  .s2 .slot .t { font-size: 2.4rem; line-height: 1.15; }
+  .s2 .slot .r { font-size: 1.1rem; margin-top: .2rem; }
+  .s2 .slot.few .r { padding: .05rem .6rem; font-weight: 700; }
+  .s2 .slot:disabled { box-shadow: none; }
+  .s2 .noslot { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; background: #fff; border: 2px dashed var(--line); border-radius: .8rem; color: var(--muted); font-size: 1.5rem; line-height: 1.6; }
+  .s2 .noslot small { display: block; font-size: 1.1rem; }
+  .back2 { margin-top: 1rem; width: 100%; background: #fff; border: 2px solid var(--line); border-radius: .7rem; color: var(--navy); font-size: 1.5rem; font-weight: 700; padding: 1rem; }
+  /* 最初の画面の下: スマホ予約サイトへの QR */
+  .reserve { margin-top: 1.1rem; display: flex; align-items: center; background: var(--navy); color: #fff; border-radius: .8rem; padding: 1rem 1.2rem 1rem 1.6rem; }
+  .reserve .txt { flex: 1; }
+  .reserve .tt { font-size: 2rem; font-weight: 800; line-height: 1.3; }
+  .reserve .sb { font-size: 1.1rem; opacity: .9; margin-top: .4rem; line-height: 1.5; }
+  .reserve .qr { width: 15rem; height: 15rem; box-sizing: border-box; padding: .9rem; background: #fff; border-radius: .4rem; margin-left: 1rem; flex: none; } /* 白い余白で読み取りやすく */
+  .reserve .qr svg { width: 100%; height: 100%; display: block; }
+  /* 読み取り結果の表示（全画面） */
+  .ov { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(15,22,45,.72); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  .ov .card { width: 86%; background: #fff; border-radius: 1rem; padding: 2.4rem 1.6rem; text-align: center; border-top: 1rem solid var(--navy); }
+  .ov.err .card { border-top-color: var(--red); }
+  .ov.warn .card { border-top-color: var(--yellow); }
+  .ov .tt { font-size: 2.3rem; font-weight: 800; color: var(--navy); line-height: 1.35; }
+  .ov .sb { font-size: 1.4rem; color: var(--text); margin-top: 1rem; line-height: 1.6; }
+  /* 確認画面（この内容で発行しますか？）: 画面全体を使う。flex の gap は使わない（古い WebView） */
+  .s4 h1 { font-size: 2.4rem; margin: .4rem 0 1rem; }
+  .s4 .confirm { flex: 1; min-height: 0; display: flex; flex-direction: column; border-width: 2px; border-radius: .8rem; overflow: hidden; }
+  .s4 .confirm .r { flex: 1; padding: .8rem 1.4rem; border-bottom: 2px solid #e3e7ee; }
+  .s4 .confirm .r .k { width: 6rem; font-size: 1.3rem; }
+  .s4 .confirm .r .v { font-size: 2.2rem; line-height: 1.25; }
+  .s4 .confirm .r .v small { display: block; font-size: 1.1rem; font-weight: 400; color: var(--muted); }
+  .s4 .confirm .r button { font-size: 1.3rem; padding: .7rem 1.3rem; margin-left: .8rem; border-radius: .5rem; }
+  .s4 .confirm .foot { font-size: 1.3rem; padding: 1rem 1.4rem; line-height: 1.5; border-radius: 0; color: var(--navy); font-weight: 700; }
+  .s4 .agree { display: flex; align-items: center; width: 100%; margin-top: 1rem; background: #fff; border: 3px solid var(--yellow); border-radius: .8rem; padding: 1.2rem 1.4rem; text-align: left; color: inherit; }
+  .s4 .agree.on { border-color: var(--green); background: #eefaf0; }
+  .s4 .agree .box { flex: none; width: 3rem; height: 3rem; border: 3px solid #8a93a3; border-radius: .5rem; background: #fff; margin-right: 1.2rem; font-size: 2.2rem; line-height: 2.5rem; text-align: center; color: #fff; font-weight: 800; }
+  .s4 .agree.on .box { background: var(--green); border-color: var(--green); }
+  .s4 .agree .lb { font-size: 1.5rem; font-weight: 700; line-height: 1.45; }
+  .s4 .agree .lb small { display: block; font-size: 1.1rem; font-weight: 400; color: var(--muted); margin-top: .2rem; }
+  .s4 .big-btn { margin-top: 1rem; font-size: 2.2rem; padding: 1.4rem; border-radius: .8rem; }
+  .s4 .big-btn small { display: block; font-size: 1.1rem; font-weight: 700; margin-top: .2rem; }
+  .s4 .big-btn:disabled { background: #c9cfd9; border-color: #c9cfd9; color: #fff; opacity: 1; }
+  /* 人数の画面 */
+  .s3 .picked2 { display: inline-block; background: var(--navy); color: #fff; font-size: 1.3rem; font-weight: 700; padding: .4rem 1rem; border-radius: .4rem; }
+  .s3 h1 { font-size: 2.4rem; margin: 1rem 0 .4rem; }
+  .s3 .sub { font-size: 1.2rem; margin: 0 0 1rem; }
+  .s3 .counter { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; border-width: 2px; border-radius: .8rem; }
+  .s3 .counter button { width: 8rem; height: 8rem; font-size: 4.5rem; border-radius: 1rem; font-weight: 700; line-height: 1; }
+  .s3 .counter .row button:first-child { margin-right: 2.5rem; }
+  .s3 .counter .row button:last-child { margin-left: 2.5rem; }
+  .s3 .counter .row { gap: 0; }
+  .s3 .counter .n { font-size: 9rem; line-height: 1; min-width: 9rem; }
+  .s3 .counter .n small { font-size: 2.4rem; }
+  .s3 .counter .hint { font-size: 1.3rem; margin-top: 1.4rem; }
+  .s3 .big-btn { margin-top: 1rem; font-size: 2.2rem; padding: 1.4rem; border-radius: .8rem; }
+  /* 確認画面の「変更」ポップアップ（main の外に置くので、状態の更新で消えない） */
+  .sh { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(15,22,45,.6); display: flex; align-items: center; justify-content: center; z-index: 40; }
+  .sh .pane { width: 92%; max-height: 92%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--bg, #eef1f6); border-radius: 1rem; padding: 1.6rem 1.6rem 1.4rem; border-top: .8rem solid var(--navy); box-shadow: 0 1rem 3rem rgba(0,0,0,.35); }
+  .sh .ttl { font-size: 2.6rem; font-weight: 800; color: var(--navy); margin: 0 0 .4rem; }
+  .sh .msg { font-size: 1.3rem; color: var(--text); margin: 0 0 1rem; line-height: 1.5; }
+  .sh .msg.warn { background: #fff6cf; border: 2px solid var(--yellow); border-radius: .5rem; padding: .6rem 1rem; font-weight: 700; }
+  .sh .body { min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .sh .cancel { margin-top: 1.2rem; flex: none; }
+  .sh .pb { display: flex; align-items: center; width: 100%; background: #fff; border: 3px solid var(--line); border-radius: .8rem; padding: 0; margin-bottom: 1rem; overflow: hidden; text-align: left; color: inherit; }
+  .sh .pb:last-child { margin-bottom: 0; }
+  .sh .pb .lt { width: 7rem; align-self: stretch; background: var(--navy); color: #fff; font-size: 4rem; font-weight: 700; text-align: center; padding: 1rem 0; line-height: 1; }
+  .sh .pb .lt small { display: block; font-size: 1rem; font-weight: 400; margin-bottom: .3rem; }
+  .sh .pb .nm { flex: 1; padding: 1rem 1.4rem; font-size: 2rem; font-weight: 800; }
+  .sh .pb .nm small { display: block; font-size: 1.15rem; font-weight: 400; color: var(--muted); margin-top: .3rem; }
+  .sh .pb .tag { margin-right: 1.4rem; font-size: 1.3rem; font-weight: 800; padding: .4rem .9rem; border-radius: .4rem; background: var(--navy); color: #fff; white-space: nowrap; }
+  .sh .pb.cur { border-color: var(--green); background: #eefaf0; }
+  .sh .pb.cur .tag { background: var(--green); }
+  .sh .pb:disabled { opacity: .45; }
+  .sh .pb:disabled .tag { background: var(--gray); }
+  .sh .soon { padding: 1.3rem 1.6rem; border-width: 2px; border-radius: .8rem; }
+  .sh .soon.cur, .sh .slot.cur { outline: .35rem solid var(--green); outline-offset: -.35rem; }
+  .sh .soon .big { font-size: 2.2rem; }
+  .sh .soon .s { font-size: 1.1rem; margin-top: .2rem; }
+  .sh .soon .est { text-align: right; font-size: 1.1rem; }
+  .sh .soon .est b { display: block; font-size: 2.3rem; line-height: 1.1; }
+  .sh .or { font-size: 1.15rem; margin: 1.1rem 0 .8rem; }
+  .sh .grid { grid-template-columns: repeat(3, 1fr); grid-gap: .8rem; grid-auto-rows: 6.4rem; padding-bottom: 0; overflow: visible; }
+  .sh .slot { border-width: 2px; border-radius: .7rem; padding: .4rem 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .sh .slot .t { font-size: 2.3rem; line-height: 1.15; }
+  .sh .slot .r { font-size: 1.1rem; margin-top: .2rem; }
+  .sh .slot.few .r { padding: .05rem .6rem; font-weight: 700; }
+  .sh .noslot { background: #fff; border: 2px dashed var(--line); border-radius: .8rem; color: var(--muted); font-size: 1.4rem; line-height: 1.6; text-align: center; padding: 1.6rem 1rem; }
+  .sh .counter { border-width: 2px; border-radius: .8rem; padding: 2rem 1rem; }
+  .sh .counter .row { gap: 0; }
+  .sh .counter button { width: 8rem; height: 8rem; font-size: 4.5rem; border-radius: 1rem; font-weight: 700; line-height: 1; }
+  .sh .counter .row button:first-child { margin-right: 2.5rem; }
+  .sh .counter .row button:last-child { margin-left: 2.5rem; }
+  .sh .counter .n { font-size: 8rem; line-height: 1; min-width: 8rem; }
+  .sh .counter .n small { font-size: 2.2rem; }
+  .sh .counter .hint { font-size: 1.3rem; margin-top: 1.2rem; }
+  .sh .big-btn { margin-top: 1.2rem; font-size: 2.2rem; padding: 1.3rem; border-radius: .8rem; flex: none; }
+  .s4 .note { background: #fff6cf; border: 2px solid var(--yellow); border-radius: .6rem; padding: .7rem 1.2rem; font-size: 1.3rem; font-weight: 700; color: var(--navy); margin: 0 0 1rem; line-height: 1.45; }
+  .setup { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--navy); font-size: 1.3rem; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="ev" id="ev"></div>
+    <div class="tt">ロボット体験 整理券</div>
+  </div>
+  <div id="hdr-right" class="clock num"></div>
+</header>
+<main id="main"></main>
+
+<script src="vendor/qrcode.js"></script>
+<script src="common.js"></script>
+<script>
+'use strict';
+var S = null;           // サーバーの状態（GET /api/state）
+var step = 0;           // 0:待受＋体験選択 2:時間 3:人数 4:確認 5:完了
+var sel = { booth: null, type: null, slot: null, people: 1, agreed: false };
+var issued = null;      // { ticket, boothName }
+var idleTimer = null;
+var DONE_SECONDS = 12;   // 発行完了画面から最初の画面へ自動で戻るまでの秒数
+var doneTimer = null;
+var doneLeft = 0;
+var busy = false;
+var confirmNote = '';   // 確認画面の上に出す短いお知らせ（人数を減らしたときなど）
+
+var main = document.getElementById('main');
+function $(s) { return main.querySelector(s); }
+function booth(id) { return S.booths.filter(function (b) { return b.id === id; })[0]; }
+var STATE_LABEL = { running: '体験中', idle: '受付中', prep: '準備中', stop: '休止中' };
+var STATE_CLS = { running: 'playing', idle: 'idle', prep: 'prep', stop: 'stopped' };
+
+// ブースごとの時間枠
+function boothSlots(id) {
+  return S.slots.map(function (s) {
+    var x = s.booths[id] || { used: 0, remaining: 0, closed: true };
+    return { slot: s.time, past: s.past, current: s.current, used: x.used, remaining: x.remaining, closed: x.closed,
+      available: !s.past && !x.closed && x.remaining > 0 };
+  });
+}
+
+// セルフ発券で選べる時間枠（まだ始まっていない枠）。最初の画面の「次の空き時間」と 2 枚目の画面で同じものを使う
+function futureSlots(id) {
+  var now = App.nowMin();
+  return boothSlots(id).filter(function (s) { return App.hmToMin(s.slot) >= now; });
+}
+function nextFreeSlot(id) {
+  var s = futureSlots(id).filter(function (x) { return x.available; })[0];
+  return s ? s.slot : null;
+}
+
+function reset() {
+  closeSheet();
+  confirmNote = '';
+  clearInterval(doneTimer);
+  doneTimer = null;
+  step = 0;
+  sel = { booth: null, type: null, slot: null, people: 1, agreed: false };
+  issued = null;
+  render();
+}
+function touch() {
+  clearTimeout(idleTimer);
+  if (step === 0 || step === 5) return; // 完了画面はタッチしても延長しない（下のカウントダウンで戻る）
+  idleTimer = setTimeout(reset, 60000);
+}
+document.addEventListener('pointerdown', touch);
+function go(n) { if (n !== 4) { closeSheet(); confirmNote = ''; } step = n; touch(); render(); }
+
+function header() {
+  var right = document.getElementById('hdr-right');
+  if (step === 0 || step === 5) {
+    right.className = 'clock num';
+    right.textContent = App.nowHm();
+  } else {
+    right.className = 'steps';
+    right.innerHTML = ['1 時間', '2 人数', '確認'].map(function (s, i) {
+      return '<span class="' + (i + 2 === step ? 'on' : '') + '">' + s + '</span>';
+    }).join('');
+  }
+  document.getElementById('ev').textContent = S ? S.config.eventName : '';
+}
+
+function maxPeople() {
+  var cap = S.config.capacity;
+  if (sel.type === 'slot') {
+    var s = boothSlots(sel.booth).filter(function (x) { return x.slot === sel.slot; })[0];
+    return Math.min(cap, s ? s.remaining : 0);
+  }
+  return cap;
+}
+
+// ブースのカード（状況の表示と体験の選択を兼ねる）
+// スマホ予約サイトの QR（URL が設定されているときだけ出す）
+function reservePanel() {
+  var url = App.getConfig ? App.getConfig().reserveUrl : '';
+  if (!url) return '';
+  var svg = '';
+  try { svg = App.qrSvg(url, 4); } catch (e) { return ''; }
+  return '<div class="reserve"><div class="txt"><div class="tt">スマホで予約する方は<br>こちら →</div>' +
+    '<div class="sb">カメラで読み取ると予約ページが開きます</div></div>' +
+    '<div class="qr">' + svg + '</div></div>';
+}
+
+function boothCard(b) {
+  var disabled = b.status === 'stop';
+  return '<button class="booth" data-booth="' + App.esc(b.id) + '" ' + (disabled ? 'disabled' : '') + '><span class="in">' +
+    '<div class="letter"><small>ブース</small>' + App.esc(b.id) + '</div>' +
+    '<div class="body">' +
+      '<div class="name">' + App.esc(b.name) + '<span class="badge b-' + STATE_CLS[b.status] + '">' + STATE_LABEL[b.status] + '</span></div>' +
+      '<div class="meta"><span>次の空き時間<b class="num">' + (nextFreeSlot(b.id) || '—') + '</b></span><span>順番待ち<b class="num">約' + b.queueEstimateMin + '分</b></span></div>' +
+    '</div><div class="go">' + (disabled ? '休止中' : '選ぶ ›') + '</div></span></button>';
+}
+
+function render() {
+  header();
+  main.className = 's' + step;
+  if (!App.isConfigured()) {
+    main.innerHTML = '<div class="setup">接続設定がありません<br><small>係員が設定を行ってください</small>' +
+      (App.inApp() ? '' : '<br><button class="btn blue" id="setup">接続設定</button>') + '</div>';
+    if ($('#setup')) $('#setup').onclick = function () { App.setupDialog('発券機トークン（KIOSK_TOKEN）'); };
+    return;
+  }
+  if (!S) { main.innerHTML = '<div class="paused">接続中…</div>'; return; }
+
+  if (S.receptionPaused && step !== 5) {
+    main.innerHTML = '<div class="paused">ただいま発券を休止しています<small>係員にお声がけください</small></div>';
+    return;
+  }
+
+  if (step === 0) {
+    main.innerHTML =
+      '<h1>整理券を発行してください</h1>' +
+      '<div class="sub">1回 約' + S.config.experienceMinutes + '分・1〜' + S.config.capacity + '人　いまの状況も表示しています</div>' +
+      '<div class="booths">' + S.booths.map(function (b) { return boothCard(b); }).join('') + '</div>' +
+      reservePanel();
+    main.querySelectorAll('.booth').forEach(function (el) {
+      el.onclick = function () { sel.booth = el.dataset.booth; sel.type = null; sel.slot = null; sel.agreed = false; go(2); }; // 確認のチェックは毎回入れ直してもらう
+    });
+  }
+
+  else if (step === 2) {
+    var b = booth(sel.booth);
+    // セルフ発券では、もう始まっている枠は出さない
+    var slots = futureSlots(b.id);
+    main.innerHTML =
+      '<div class="picked"><div class="letter"><small>ブース</small>' + App.esc(b.id) + '</div>' +
+        '<div class="nm">' + App.esc(b.name) + '<small>1回 約' + S.config.experienceMinutes + '分・1〜' + S.config.capacity + '人</small></div></div>' +
+      '<h1>いつ体験しますか？</h1>' +
+      '<button class="soon" id="soon"><div><div class="big">空いたらすぐ ›</div><div class="s">順番待ち。番号が呼出モニターに出たらお越しください</div></div>' +
+      '<div class="est">目安<b class="num">約' + b.queueEstimateMin + '分</b></div></button>' +
+      '<div class="or">または 時間を決める</div>' +
+      (slots.length
+        ? '<div class="slots"><div class="grid">' + slots.map(function (s) {
+            var label = s.closed ? '締切' : s.remaining === 0 ? '満席' : '残り ' + s.remaining + '人';
+            var few = s.available && s.remaining === 1;
+            return '<button class="slot ' + (few ? 'few' : '') + '" data-slot="' + s.slot + '" ' + (s.available ? '' : 'disabled') + '>' +
+              '<div class="t num">' + s.slot + '</div><div class="r">' + label + '</div></button>';
+          }).join('') + '</div></div>'
+        : '<div class="noslot"><div>本日の時間枠は終了しました<small>「空いたらすぐ」で順番待ちができます</small></div></div>') +
+      '<button class="back2" id="back">‹ 体験を選び直す</button>';
+    $('#soon').onclick = function () { sel.type = 'queue'; sel.slot = null; sel.people = Math.min(sel.people, maxPeople()); go(3); };
+    main.querySelectorAll('.slot').forEach(function (el) {
+      el.onclick = function () { sel.type = 'slot'; sel.slot = el.dataset.slot; sel.people = Math.max(1, Math.min(sel.people, maxPeople())); go(3); };
+    });
+    $('#back').onclick = reset;
+  }
+
+  else if (step === 3) {
+    var max = maxPeople();
+    if (sel.people > max) sel.people = Math.max(1, max);
+    main.innerHTML =
+      '<div><span class="picked2">ブース ' + App.esc(sel.booth) + '　' + (sel.type === 'slot' ? sel.slot + '〜' : '順番待ち') + '</span></div>' +
+      '<h1>何人で体験しますか？</h1><div class="sub">見ているだけの方は数えなくて大丈夫です</div>' +
+      '<div class="counter"><div class="row">' +
+        '<button class="btn" id="minus" ' + (sel.people <= 1 ? 'disabled' : '') + '>−</button>' +
+        '<div class="n num">' + sel.people + '<small>人</small></div>' +
+        '<button class="btn" id="plus" ' + (sel.people >= max ? 'disabled' : '') + '>＋</button></div>' +
+        '<div class="hint">' + (sel.type === 'slot' ? 'この時間は 残り ' + max + '人 まで' : '1組 ' + max + '人 まで') + '</div></div>' +
+      '<button class="btn green big-btn" id="next">次へ ›</button><button class="back2" id="back">‹ 戻る</button>';
+    $('#minus').onclick = function () { sel.people--; render(); };
+    $('#plus').onclick = function () { sel.people++; render(); };
+    $('#next').onclick = function () { go(4); };
+    $('#back').onclick = function () { go(2); };
+  }
+
+  else if (step === 4) {
+    var bb = booth(sel.booth);
+    var gather = sel.type === 'slot'
+      ? App.minToHm(App.hmToMin(sel.slot) - 5) + ' までにブース ' + App.esc(bb.id) + ' の前にお越しください'
+      : '番号が呼出モニターに表示されたら、ブース ' + App.esc(bb.id) + ' の前にお越しください';
+    main.innerHTML =
+      '<h1>この内容で発行しますか？</h1>' +
+      (confirmNote ? '<div class="note">' + App.esc(confirmNote) + '</div>' : '') +
+      '<div class="confirm">' +
+        '<div class="r"><div class="k">体験</div><div class="v">ブース ' + App.esc(bb.id) + '<small>' + App.esc(bb.name) + '</small></div><button class="btn" data-edit="booth">変更</button></div>' +
+        '<div class="r"><div class="k">時間</div><div class="v num">' + (sel.type === 'slot' ? sel.slot + '〜' : '空いたらすぐ<small>順番待ち</small>') + '</div><button class="btn" data-edit="time">変更</button></div>' +
+        '<div class="r"><div class="k">人数</div><div class="v num">' + sel.people + '人</div><button class="btn" data-edit="people">変更</button></div>' +
+        '<div class="foot">' + gather + '</div></div>' +
+      '<button class="agree' + (sel.agreed ? ' on' : '') + '" id="agree"><span class="box">' + (sel.agreed ? '✓' : '') + '</span>' +
+        '<span class="lb">小学生以下のお子さまは、保護者の方といっしょに体験します<small>' + (sel.agreed ? '確認しました' : 'ここを押してチェックを入れてください') + '</small></span></button>' +
+      '<button class="btn green big-btn" id="issue" ' + (sel.agreed ? '' : 'disabled') + '>整理券を発行' + (sel.agreed ? '' : '<small>上の確認にチェックしてください</small>') + '</button>' +
+      '<button class="back2" id="back">‹ 戻る</button>';
+    main.querySelectorAll('[data-edit]').forEach(function (el) { el.onclick = function () { openSheet(el.dataset.edit); }; });
+    $('#agree').onclick = function () { sel.agreed = !sel.agreed; render(); };
+    $('#issue').onclick = issue;
+    $('#back').onclick = function () { go(3); };
+  }
+
+  else if (step === 5) {
+    var t = issued.ticket;
+    var g = App.gatherAt(t);
+    main.innerHTML =
+      '<h1>整理券を発行しました</h1>' +
+      '<div class="done-card"><div style="color:var(--muted)">あなたの番号</div>' +
+        '<div class="no num">' + App.esc(t.code) + '</div>' +
+        '<div class="band">ブース ' + App.esc(t.boothId) + '　' + (t.slotTime ? t.slotTime + '〜' : '順番待ち') + '　' + t.people + '人</div>' +
+        '<div style="margin-top:.6rem;font-size:.9rem">' + (g ? g + ' までにブース ' + App.esc(t.boothId) + ' の前へお越しください' : '番号が表示されたらブースへお越しください') + '</div></div>' +
+      '<div class="info">・番号は会場の呼出モニターに表示されます<br>・整理券の QR を読むと、スマホでも確認できます</div>' +
+      '<div class="spacer"></div>' +
+      '<div class="take">下の取出口から整理券をお取りください ↓</div>' +
+      '<button class="back" id="back">最初の画面に戻る（<span id="left">' + (doneTimer ? doneLeft : DONE_SECONDS) + '</span>）</button>';
+    $('#back').onclick = reset;
+  }
+}
+
+// ------------------------------------------------------------ 確認画面の「変更」ポップアップ
+// sheet: null | 'booth' | 'time' | 'people'。ポップアップは body 直下に置き、main の作り直しでは消さない。
+var sheet = null;
+var sheetBooth = null;  // 時間ポップアップで枠を出すブース（体験を変えた直後は、まだ sel に入れていない新しいブース）
+var sheetMsg = '';      // ポップアップの説明（体験を変えて時間を選びなおすときなど）
+var sheetPeople = 1;    // 人数ポップアップで選んでいる人数（決定まで sel に入れない）
+
+function openSheet(kind, opts) {
+  opts = opts || {};
+  sheet = kind;
+  sheetBooth = opts.booth || sel.booth;
+  sheetMsg = opts.msg || '';
+  sheetPeople = sel.people;
+  touch();
+  renderSheet();
+}
+function closeSheet() {
+  sheet = null;
+  var el = document.getElementById('sheet');
+  if (el) el.parentNode.removeChild(el);
+}
+// ポップアップを閉じて確認画面を最新の内容で描き直す
+function applySheet() {
+  closeSheet();
+  if (step === 4) render();
+}
+
+// 体験・時間を変えたあと、人数を新しい上限に合わせる（減らしたときは確認画面に一言出す）
+function clampPeople() {
+  var max = maxPeople();
+  if (sel.people > max) {
+    sel.people = Math.max(1, max);
+    confirmNote = 'この時間は 残り ' + max + '人 のため、人数を ' + sel.people + '人 にしました';
+  }
+}
+
+function sheetBoothHtml() {
+  return '<div class="ttl">体験を変更</div>' +
+    '<div class="msg">体験するブースを選んでください</div>' +
+    '<div class="body">' + S.booths.map(function (b) {
+      var stop = b.status === 'stop';
+      var cur = b.id === sel.booth;
+      return '<button class="pb' + (cur ? ' cur' : '') + '" data-booth="' + App.esc(b.id) + '"' + (stop ? ' disabled' : '') + '>' +
+        '<div class="lt"><small>ブース</small>' + App.esc(b.id) + '</div>' +
+        '<div class="nm">' + App.esc(b.name) + '<small>' + (stop ? '休止中' : '順番待ち 約' + b.queueEstimateMin + '分・次の空き時間 ' + (nextFreeSlot(b.id) || '—')) + '</small></div>' +
+        '<div class="tag">' + (stop ? '休止中' : cur ? '選択中' : '選ぶ') + '</div></button>';
+    }).join('') + '</div>';
+}
+
+function sheetTimeHtml() {
+  var b = booth(sheetBooth);
+  var slots = futureSlots(b.id);
+  var curBooth = sheetBooth === sel.booth;
+  return '<div class="ttl">時間を変更</div>' +
+    '<div class="msg' + (sheetMsg ? ' warn' : '') + '">' + App.esc(sheetMsg || 'ブース ' + b.id + '（' + b.name + '）の時間を選んでください') + '</div>' +
+    '<div class="body">' +
+      '<button class="soon' + (curBooth && sel.type === 'queue' ? ' cur' : '') + '" id="sh-soon"><div><div class="big">空いたらすぐ ›</div><div class="s">順番待ち。番号が呼出モニターに出たらお越しください</div></div>' +
+        '<div class="est">目安<b class="num">約' + b.queueEstimateMin + '分</b></div></button>' +
+      '<div class="or">または 時間を決める</div>' +
+      (slots.length
+        ? '<div class="grid">' + slots.map(function (s) {
+            var label = s.closed ? '締切' : s.remaining === 0 ? '満席' : '残り ' + s.remaining + '人';
+            var few = s.available && s.remaining === 1;
+            var cur = curBooth && sel.type === 'slot' && sel.slot === s.slot;
+            return '<button class="slot' + (few ? ' few' : '') + (cur ? ' cur' : '') + '" data-slot="' + s.slot + '"' + (s.available ? '' : ' disabled') + '>' +
+              '<div class="t num">' + s.slot + '</div><div class="r">' + label + '</div></button>';
+          }).join('') + '</div>'
+        : '<div class="noslot">本日の時間枠は終了しました<br>「空いたらすぐ」で順番待ちができます</div>') +
+    '</div>';
+}
+
+function sheetPeopleHtml() {
+  var max = maxPeople();
+  if (sheetPeople > max) sheetPeople = Math.max(1, max);
+  if (sheetPeople < 1) sheetPeople = 1;
+  return '<div class="ttl">人数を変更</div>' +
+    '<div class="msg">見ているだけの方は数えなくて大丈夫です</div>' +
+    '<div class="counter"><div class="row">' +
+      '<button class="btn" id="sh-minus"' + (sheetPeople <= 1 ? ' disabled' : '') + '>−</button>' +
+      '<div class="n num">' + sheetPeople + '<small>人</small></div>' +
+      '<button class="btn" id="sh-plus"' + (sheetPeople >= max ? ' disabled' : '') + '>＋</button></div>' +
+      '<div class="hint">' + (sel.type === 'slot' ? 'この時間は 残り ' + max + '人 まで' : '1組 ' + max + '人 まで') + '</div></div>' +
+    '<button class="btn green big-btn" id="sh-ok">決定</button>';
+}
+
+function renderSheet() {
+  if (!sheet || !S || step !== 4) { closeSheet(); return; }
+  var el = document.getElementById('sheet');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'sheet';
+    el.className = 'sh';
+    // 暗いところを押したらキャンセル
+    el.onclick = function (e) { if (e.target === el) closeSheet(); };
+    document.body.appendChild(el);
+  }
+  var html = sheet === 'booth' ? sheetBoothHtml() : sheet === 'time' ? sheetTimeHtml() : sheetPeopleHtml();
+  el.innerHTML = '<div class="pane">' + html + '<button class="back2 cancel" id="sh-cancel">キャンセル</button></div>';
+  el.querySelector('#sh-cancel').onclick = closeSheet;
+
+  if (sheet === 'booth') {
+    el.querySelectorAll('[data-booth]').forEach(function (btn) {
+      btn.onclick = function () { chooseBooth(btn.dataset.booth); };
+    });
+  } else if (sheet === 'time') {
+    el.querySelector('#sh-soon').onclick = function () { chooseTime('queue', null); };
+    el.querySelectorAll('.slot').forEach(function (btn) {
+      btn.onclick = function () { chooseTime('slot', btn.dataset.slot); };
+    });
+  } else {
+    el.querySelector('#sh-minus').onclick = function () { sheetPeople--; renderSheet(); };
+    el.querySelector('#sh-plus').onclick = function () { sheetPeople++; renderSheet(); };
+    el.querySelector('#sh-ok').onclick = function () { sel.people = sheetPeople; confirmNote = ''; applySheet(); };
+  }
+}
+
+function chooseBooth(id) {
+  var b = booth(id);
+  if (!b || b.status === 'stop') return;
+  if (id === sel.booth) { closeSheet(); return; }
+  confirmNote = '';
+  if (sel.type !== 'slot') {
+    // 「空いたらすぐ」はそのまま新しいブースの順番待ちにする
+    sel.booth = id;
+    clampPeople();
+    applySheet();
+    return;
+  }
+  // 同じ時間が新しいブースでも空いていて人数が入るなら、そのまま
+  var same = futureSlots(id).filter(function (s) { return s.slot === sel.slot; })[0];
+  if (same && same.available && same.remaining >= sel.people) {
+    sel.booth = id;
+    applySheet();
+    return;
+  }
+  openSheet('time', { booth: id, msg: same && same.available
+    ? 'ブース ' + id + ' の ' + sel.slot + '〜 は 残り ' + same.remaining + '人 です。時間を選び直してください'
+    : 'ブース ' + id + ' では ' + sel.slot + '〜 が選べません。時間を選び直してください' });
+}
+
+function chooseTime(type, slot) {
+  if (type === 'slot') {
+    var s = futureSlots(sheetBooth).filter(function (x) { return x.slot === slot; })[0];
+    if (!s || !s.available) return;
+  }
+  confirmNote = '';
+  sel.booth = sheetBooth;
+  sel.type = type;
+  sel.slot = type === 'slot' ? slot : null;
+  clampPeople();
+  applySheet();
+}
+
+function issue() {
+  if (busy) return;
+  busy = true;
+  $('#issue').disabled = true;
+  App.api('/api/tickets', { boothId: sel.booth, type: sel.type, slotTime: sel.type === 'slot' ? sel.slot : undefined, people: sel.people, children: 0 })
+    .then(function (r) { done(r); })
+    .catch(function (e) { App.toast(e.message, true); go(2); })
+    .then(function () { busy = false; });
+}
+
+// ------------------------------------------------------------ スマホ予約（予約 QR → 整理券）
+// QR リーダー（シリアル）は発券機アプリが window.onSerialScan(文字列) で渡す。
+// キーボードとして動くリーダーは、下の keydown で同じ処理に渡す。
+var lastScan = '';
+var lastScanAt = 0;
+var ovTimer = null;
+
+function showOverlay(kind, title, sub, ms) {
+  hideOverlay();
+  var el = document.createElement('div');
+  el.id = 'ov';
+  el.className = 'ov ' + kind;
+  el.innerHTML = '<div class="card"><div class="tt">' + App.esc(title) + '</div>' + (sub ? '<div class="sb">' + App.esc(sub) + '</div>' : '') + '</div>';
+  document.body.appendChild(el);
+  if (ms) ovTimer = setTimeout(hideOverlay, ms);
+}
+function hideOverlay() {
+  clearTimeout(ovTimer);
+  var el = document.getElementById('ov');
+  if (el) el.parentNode.removeChild(el);
+}
+
+function handleScan(text) {
+  text = String(text == null ? '' : text).replace(/^\s+|\s+$/g, '');
+  if (!text || !App.isConfigured() || !S) return;
+  var now = Date.now();
+  if (text === lastScan && now - lastScanAt < 3000) return; // 同じ QR の読み直しは 3 秒間無視
+  lastScan = text; lastScanAt = now;
+  if (busy) return;
+  // 入力の途中や完了画面で読んだときは、最初の画面に戻してから扱う
+  if (step !== 0) reset();
+  var m = /^RKR:\s*([A-Za-z0-9]{4,16})$/i.exec(text);
+  var code = m ? m[1] : (/^[A-HJ-NP-Za-hj-np-z2-9]{8}$/.test(text) ? text : null);
+  if (code) { redeem(code); return; }
+  if (/\/t\/[A-Za-z0-9_-]{8,64}\/?([?#].*)?$/.test(text)) {
+    showOverlay('warn', '整理券の QR です', '体験の受付で係員にお見せください', 5000);
+    return;
+  }
+  showOverlay('err', '予約の QR ではありません', 'スマホ予約の QR コードをかざしてください', 4000);
+}
+window.onSerialScan = handleScan;
+
+function redeem(code) {
+  if (busy) return;
+  busy = true;
+  closeSheet();
+  showOverlay('', '予約を確認しています…', '', 0);
+  App.api('/api/reservations/redeem', { code: 'RKR:' + code.toUpperCase() })
+    .then(function (r) { hideOverlay(); done(r); })
+    .catch(function (e) { showOverlay('err', '整理券を発行できませんでした', e.message + '（わからないときは係員にお声がけください）', 6000); })
+    .then(function () { busy = false; });
+}
+
+// キーボードとして文字を送るリーダー（Enter で終わる速い入力）
+var kbBuf = '';
+var kbAt = 0;
+document.addEventListener('keydown', function (e) {
+  var t = Date.now();
+  if (t - kbAt > 100) kbBuf = '';
+  kbAt = t;
+  if (e.key === 'Enter') {
+    if (kbBuf.length >= 4) handleScan(kbBuf);
+    kbBuf = '';
+  } else if (e.key && e.key.length === 1) {
+    kbBuf += e.key;
+  }
+});
+
+function done(r) {
+  issued = r;
+  App.printTicket(r.ticket, r.boothName, r.eventName);
+  App.refresh();
+  // 発行後は DONE_SECONDS 秒で自動的に最初の画面へ戻る
+  clearInterval(doneTimer);
+  doneLeft = DONE_SECONDS;
+  doneTimer = setInterval(function () {
+    doneLeft--;
+    var el = $('#left');
+    if (el) el.textContent = doneLeft;
+    if (doneLeft <= 0 || step !== 5) reset();
+  }, 1000);
+  go(5);
+}
+
+App.onState(function (s) {
+  S = s;
+  if (S.receptionPaused) closeSheet();
+  else if (sheet) renderSheet(); // 開いているポップアップは中身だけ最新にする
+  // 入力中の画面は作り直さない（時間枠が埋まった場合は発行時にエラーで知らせる）
+  if (step === 0 || step === 2 || !main.innerHTML || S.receptionPaused) render();
+  else header();
+});
+setInterval(header, 10000);
+render();
+</script>
+</body>
+</html>

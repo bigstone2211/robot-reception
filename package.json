@@ -1,0 +1,9 @@
+{
+  "name": "robot-reception",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ロボット体験 受付端末（整理券・時間枠・呼出）",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}

@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ロボット体験 受付端末（スタッフ）</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="common.css">
+<style>
+  html { font-size: min(0.85vw, 1.5vh); }
+  body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; font-size: 1.5rem; }
+  header { background: var(--navy); color: #fff; display: flex; align-items: center; gap: 1.2rem; padding: .6rem 1.4rem; }
+  header .title { font-size: 1.9rem; font-weight: 800; }
+  header .ev { font-size: 1.2rem; background: rgba(255,255,255,.15); padding: .1rem .7rem; border-radius: .3rem; }
+  header .sp { flex: 1; }
+  .pill { font-size: 1.15rem; padding: .15rem .7rem; border-radius: .3rem; font-weight: 700; background: var(--green); color: #fff; }
+  .pill.off { background: var(--red); }
+  header .clock { font-size: 1.9rem; font-weight: 600; }
+
+  .toolbar { display: flex; gap: .5rem; padding: .6rem 1.4rem; background: #f4f6fa; border-bottom: 1px solid var(--line); align-items: center; }
+  .toolbar .btn { font-size: 1.35rem; padding: .55rem 1rem; }
+  .toolbar .sp { flex: 1; }
+  .toolbar .big { font-size: 1.7rem; padding: .7rem 1.8rem; }
+  .tabs { display: flex; gap: .3rem; padding: .5rem 1.4rem 0; background: #f4f6fa; border-bottom: 2px solid var(--navy); }
+  .tabs button { border: 1px solid var(--line); border-bottom: 0; background: #e3e7ee; padding: .5rem 1.3rem; border-radius: .4rem .4rem 0 0; font-size: 1.35rem; font-weight: 600; }
+  .tabs button.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+  .page { flex: 1; overflow: hidden; padding: 1rem 1.4rem; display: none; }
+  .page.on { display: flex; gap: 1rem; }
+  .colbox { display: flex; flex-direction: column; min-width: 0; }
+  .sec-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: .5rem; }
+  .sec-title b { background: var(--navy); color: #fff; padding: .2rem .8rem; border-radius: .3rem; font-size: 1.4rem; }
+  .sec-title small { color: var(--muted); font-size: 1.15rem; }
+
+  /* ブースカード */
+  .booths { width: 30%; }
+  .bcard { display: flex; border: 2px solid var(--line); border-radius: .5rem; overflow: hidden; margin-bottom: .8rem; background: #fff; flex: 1; cursor: pointer; }
+  .bcard.sel { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(60,127,224,.35); }
+  .bcard .letter { background: var(--navy); color: #fff; width: 5.2rem; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 3.4rem; font-weight: 700; }
+  .bcard .letter small { font-size: 1rem; font-weight: 400; }
+  .bcard .body { flex: 1; display: flex; flex-direction: column; }
+  .bcard .top { padding: .6rem 1rem; flex: 1; }
+  .bcard .st { display: flex; justify-content: space-between; font-weight: 800; font-size: 1.7rem; }
+  .bcard .st small { font-weight: 400; font-size: 1.1rem; }
+  .bcard .cur { display: flex; justify-content: space-between; align-items: baseline; margin: .2rem 0; }
+  .bcard .cur .no { font-size: 3.6rem; font-weight: 600; }
+  .bcard .cur .no small { font-size: 1.4rem; margin-left: .6rem; }
+  .bcard .cur .timer { font-size: 3rem; font-weight: 600; }
+  .bcard .bar { height: .6rem; background: rgba(0,0,0,.15); border-radius: .3rem; overflow: hidden; }
+  .bcard .bar div { height: 100%; background: var(--navy); }
+  .bcard .nx { font-size: 1.15rem; margin-top: .4rem; }
+  .bcard .btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; padding: .5rem; background: #f0f2f6; }
+  .bcard .btns .btn { font-size: 1.25rem; padding: .45rem 0; }
+  .bcard.playing .top { background: var(--cyan); }
+  .bcard.over .top { background: var(--red); color: #fff; }
+  .bcard.prep .top { background: var(--purple); }
+  .bcard.stopped .top { background: #b8bfcb; }
+  .bcard.idle .top { background: #fff; }
+
+  /* 時間枠 */
+  .slots { width: 24%; }
+  .sgrid { flex: 1; overflow-y: auto; border: 1px solid var(--line); background: #fff; }
+  table.grid { width: 100%; border-collapse: collapse; font-size: 1.3rem; }
+  table.grid th { background: #d9dee8; position: sticky; top: 0; padding: .45rem; font-weight: 700; border: 1px solid #c3cad6; }
+  table.grid td { border: 1px solid #d5dae3; text-align: center; padding: .55rem .2rem; cursor: pointer; }
+  table.grid td.time { background: #eef1f6; font-weight: 600; cursor: default; }
+  table.grid tr.now td.time { background: var(--navy); color: #fff; }
+  table.grid tr.now td { border-top: 2px solid var(--navy); border-bottom: 2px solid var(--navy); }
+  td.ended { background: #e9ecf1; color: #9aa2b1; }
+  td.full { background: var(--red); color: #fff; }
+  td.few { background: var(--yellow); }
+  td.closed { background: #8a93a3; color: #fff; }
+  td.selcell { outline: 3px solid var(--blue); outline-offset: -3px; }
+
+  /* ウェイトリスト */
+  .waits { flex: 1; }
+  .wsum { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .5rem; margin-bottom: .6rem; }
+  .wsum div { background: #1b2233; color: #fff; padding: .4rem .8rem; border-radius: .3rem; }
+  .wsum div:last-child { background: var(--cyan); color: #000; }
+  .wsum small { display: block; font-size: 1.05rem; opacity: .85; }
+  .wsum b { font-size: 2.4rem; }
+  .wlist { flex: 1; overflow-y: auto; background: #fff; border: 1px solid var(--line); }
+  table.wl { width: 100%; border-collapse: collapse; }
+  table.wl th { position: sticky; top: 0; background: #d9dee8; font-size: 1.15rem; padding: .35rem; z-index: 1; }
+  table.wl td { border-bottom: 1px solid #e3e7ee; padding: .35rem .5rem; text-align: center; }
+  table.wl tr { cursor: pointer; }
+  table.wl tr.sel td { background: #dbe8ff; }
+  table.wl tr.called td { background: #e2f6fd; }
+  table.wl tr.absent td { color: #9aa2b1; }
+  table.wl .no { font-size: 2rem; font-weight: 600; text-align: left; }
+  table.wl .btn { font-size: 1.2rem; padding: .35rem .9rem; }
+  .kind { font-size: 1rem; border-radius: .2rem; padding: .05rem .4rem; display: inline-block; line-height: 1.2; }
+  .kind.slot { border: 1px solid var(--blue); color: var(--blue); }
+  .kind.queue { background: var(--yellow); }
+  .wait-m { font-weight: 700; }
+  .wait-m.w2 { color: #d07a00; }
+  .wait-m.w3 { color: #fff; background: var(--red); border-radius: .2rem; padding: 0 .3rem; }
+  .ci { color: var(--green-dark); font-weight: 800; }
+
+  footer { display: flex; align-items: center; gap: 1.4rem; padding: .5rem 1.4rem; background: #f4f6fa; border-top: 1px solid var(--line); font-size: 1.2rem; }
+  footer .lg span { display: inline-block; width: 1rem; height: 1rem; border: 1px solid #999; vertical-align: -.1rem; margin: 0 .3rem 0 .8rem; }
+  footer .sp { flex: 1; }
+  footer b { font-size: 1.6rem; margin: 0 .3rem; }
+
+  /* 発券タブ */
+  .issue-col { flex: 1; display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
+  .step-h { font-weight: 800; display: flex; align-items: center; gap: .5rem; }
+  .step-h i { font-style: normal; background: var(--navy); color: #fff; border-radius: 50%; width: 1.9rem; height: 1.9rem; display: inline-flex; align-items: center; justify-content: center; font-size: 1.2rem; }
+  .ib { width: 100%; text-align: left; border: 1px solid #b7bfcc; border-radius: .4rem; background: linear-gradient(#fff, #eef1f5); padding: .9rem 1.2rem; margin-bottom: .5rem; }
+  .ib.on { background: var(--yellow); border-color: #d8b414; }
+  .ib .r1 { display: flex; justify-content: space-between; align-items: baseline; }
+  .ib .r1 b { font-size: 2.6rem; }
+  .ib .r2 { display: flex; justify-content: space-between; font-size: 1.15rem; }
+  .types { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+  .types button { padding: .8rem; border-radius: .4rem; border: 1px solid #b7bfcc; background: linear-gradient(#fff, #eef1f5); font-weight: 800; font-size: 1.5rem; }
+  .types button small { display: block; font-weight: 400; font-size: 1rem; }
+  .types button.on { background: var(--yellow); border-color: #d8b414; }
+  .islots { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; overflow-y: auto; max-height: 46vh; }
+  .islots button { border: 1px solid #b7bfcc; border-radius: .4rem; background: linear-gradient(#fff, #eef1f5); padding: .6rem 0; }
+  .islots button b { font-size: 2.1rem; display: block; }
+  .islots button small { font-size: 1.05rem; color: var(--muted); }
+  .islots button.on { background: var(--yellow); border-color: #d8b414; }
+  .islots button:disabled { background: #e5e8ee; }
+  .islots button.full:disabled { background: var(--red); color: #fff; opacity: .8; }
+  .islots button.full:disabled small { color: #fff; }
+  .pc { display: flex; align-items: center; justify-content: space-between; background: #fff; border: 1px solid var(--line); border-radius: .4rem; padding: .5rem 1rem; }
+  .pc .n { font-size: 2.6rem; font-weight: 600; width: 4rem; text-align: center; }
+  .pc .btn { font-size: 1.8rem; width: 3.6rem; padding: .2rem 0; }
+  .total { background: #1b2233; color: #fff; border-radius: .4rem; padding: .5rem 1rem; display: flex; justify-content: space-between; align-items: baseline; }
+  .total b { font-size: 2.8rem; }
+  .agree { display: flex; align-items: center; gap: .6rem; background: #fff; border: 1px solid var(--line); border-radius: .4rem; padding: .6rem 1rem; font-size: 1.3rem; }
+  .agree input { width: 1.6rem; height: 1.6rem; }
+  .preview { flex: 1; background: #dfe3ea; border: 1px solid var(--line); border-radius: .4rem; display: flex; align-items: flex-start; justify-content: center; padding: 1.4rem; overflow: hidden; }
+  .mini { background: #fff; width: 22rem; padding: 1.2rem; text-align: center; box-shadow: 0 3px 10px rgba(0,0,0,.15); font-size: 1.15rem; }
+  .mini .no { font-size: 4.6rem; font-weight: 600; line-height: 1.1; }
+  .mini .qr { width: 8rem; margin: .6rem auto; }
+  .mini .qr svg { width: 100%; height: auto; }
+  .ibtns { display: grid; grid-template-columns: 1fr 3fr; gap: .6rem; }
+  .ibtns .btn { padding: 1.2rem; font-size: 1.6rem; }
+  .ibtns .green { font-size: 2.4rem; }
+
+  /* 設定タブ */
+  .form { background: #fff; border: 1px solid var(--line); border-radius: .5rem; padding: 1.2rem 1.6rem; overflow-y: auto; }
+  .form h3 { margin: 0 0 1rem; font-size: 1.6rem; }
+  .form label { display: flex; align-items: center; gap: 1rem; margin-bottom: .8rem; }
+  .form label span { width: 12rem; color: var(--muted); }
+  .form input, .form textarea { font: inherit; padding: .4rem .6rem; border: 1px solid #b7bfcc; border-radius: .3rem; }
+  .form textarea { width: 100%; min-height: 8rem; }
+  .stats { border-collapse: collapse; background: #fff; }
+  .stats th, .stats td { border: 1px solid var(--line); padding: .5rem 1rem; text-align: right; }
+  .stats th { background: #d9dee8; }
+  .stats td:first-child, .stats th:first-child { text-align: left; }
+  .links a { display: block; margin: .4rem 0; color: var(--blue); }
+  .modal input[type=number] { font-size: 1.8rem; width: 6rem; padding: .3rem; }
+</style>
+</head>
+<body>
+<header>
+  <div class="title">ロボット体験 受付端末</div>
+  <div class="ev" id="ev"></div>
+  <div class="sp"></div>
+    <span class="pill" id="kiosk">受付 稼働中</span>
+  <span class="clock num" id="clock"></span>
+</header>
+
+<div class="toolbar" id="toolbar">
+  <button class="btn" data-op="reprint">再発行</button>
+  <button class="btn" data-op="cancel">取消</button>
+  <button class="btn" data-op="restore">不在戻し</button>
+  <button class="btn" data-op="people">人数変更</button>
+  <button class="btn" data-op="closeSlot">枠締切</button>
+  <button class="btn" data-op="pause" id="pauseBtn">受付休止</button>
+  <div class="sp"></div>
+  <button class="btn blue big" data-op="callNext">次を呼出</button>
+  <button class="btn blue big" data-op="recall">再呼出</button>
+  <button class="btn green big" data-op="toIssue">整理券発行</button>
+</div>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="main" class="on">呼出・案内</button>
+  <button data-tab="issue">整理券発行</button>
+  <button data-tab="slots">時間枠</button>
+  <button data-tab="booths">ブース管理</button>
+  <button data-tab="stats">集計</button>
+  <button data-tab="maint">メンテナンス</button>
+</nav>
+
+<section class="page on" id="p-main">
+  <div class="colbox booths">
+    <div class="sec-title"><b>体験ブース</b><small id="booth-hint">カードをタップしてブースを選択</small></div>
+    <div id="bcards" class="colbox" style="flex:1"></div>
+  </div>
+  <div class="colbox slots">
+    <div class="sec-title"><b id="slot-title">時間枠</b><small>数字＝残り人数</small></div>
+    <div class="sgrid" id="sgrid"></div>
+  </div>
+  <div class="colbox waits">
+    <div class="sec-title"><b>ウェイトリスト</b><small>行をタップして選択 → 上のボタンで操作</small></div>
+    <div class="wsum" id="wsum"></div>
+    <div class="wlist" id="wlist"></div>
+  </div>
+</section>
+
+<section class="page" id="p-issue"></section>
+<section class="page" id="p-slots"></section>
+<section class="page" id="p-booths"></section>
+<section class="page" id="p-stats"></section>
+<section class="page" id="p-maint"></section>
+
+<footer>
+  <div class="lg">状態
+    <span style="background:#fff"></span>空き
+    <span style="background:var(--cyan)"></span>体験中
+    <span style="background:var(--yellow)"></span>残り1名
+    <span style="background:var(--red)"></span>時間超過・満
+    <span style="background:var(--purple)"></span>準備中
+    <span style="background:#8a93a3"></span>停止・締切
+  </div>
+  <div class="sp"></div>
+  <div id="totals"></div>
+</footer>
+
+<script src="vendor/qrcode.js"></script>
+<script src="common.js"></script>
+<script>
+'use strict';
+let S = null;
+let tab = 'main';
+const ui = { booth: null, ticket: null, cell: null };
+const iss = { booth: null, type: 'slot', slot: null, adults: 1, children: 0, agreed: false };
+let stats = null;
+const $ = (s) => document.querySelector(s);
+
+// ------------------------------------------------------------ タブ
+$('#tabs').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (b) setTab(b.dataset.tab);
+};
+function setTab(t) {
+  tab = t;
+  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('.page').forEach((p) => p.classList.toggle('on', p.id === 'p-' + t));
+  if (t === 'stats') loadStats();
+  renderAll(true);
+}
+
+// ------------------------------------------------------------ 補助
+function booth(id) { return S.booths.find((b) => b.id === id); }
+function allTickets() { return S.waiting.concat(S.absent || []); }
+function tk(id) { return allTickets().find((t) => t.id === id); }
+function callingOf(boothId) {
+  const c = S.waiting.filter((t) => t.boothId === boothId && t.status === 'called');
+  c.sort((a, b) => App.ts(b.calledAt) - App.ts(a.calledAt));
+  return c[0] || null;
+}
+function slotOf(boothId, time) {
+  const s = S.slots.find((x) => x.time === time);
+  if (!s) return null;
+  const x = s.booths[boothId] || { used: 0, remaining: 0, closed: true };
+  return { slot: s.time, past: s.past, current: s.current, used: x.used, remaining: x.remaining, closed: x.closed, available: !s.past && !x.closed && x.remaining > 0 };
+}
+function boothSlots(boothId) { return S.slots.map((s) => slotOf(boothId, s.time)); }
+function fmtSec(sec) {
+  const s = Math.abs(Math.round(sec));
+  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
+function kindHtml(t) {
+  if (t.type === 'slot') return `<span class="kind slot">${t.source === 'web' ? 'Web予約' : '予約'}<br>${t.slotTime}</span>`;
+  return '<span class="kind queue">順番</span>';
+}
+function boothApi(id, body, msg) { return App.run(() => App.api(`/api/booths/${id}/action`, body), msg); }
+function ticketApi(id, body, msg) { return App.run(() => App.api(`/api/tickets/${id}/action`, body), msg); }
+
+// ------------------------------------------------------------ ツールバー
+$('#toolbar').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (!b || !S) return;
+  const op = b.dataset.op;
+  const t = ui.ticket && tk(ui.ticket);
+  const needTicket = (fn) => (t ? fn() : App.toast('ウェイトリストの行を選んでください', true));
+  const bid = ui.booth || (t && t.boothId);
+  switch (op) {
+    case 'reprint':
+      needTicket(() => { App.printTicket(t); App.toast(`${t.code} を再発行しました`); });
+      break;
+    case 'cancel':
+      needTicket(() => confirmBox(`${t.code} を取り消しますか？`, () => ticketApi(t.id, { action: 'cancel' }, `${t.code} を取り消しました`)));
+      break;
+    case 'restore':
+      needTicket(() => ticketApi(t.id, { action: 'restore' }, `${t.code} を待ちに戻しました`));
+      break;
+    case 'people':
+      needTicket(() => peopleBox(t));
+      break;
+    case 'closeSlot': {
+      if (!ui.cell) return App.toast('時間枠の表でマスを選んでください', true);
+      toggleSlot(ui.cell.booth, ui.cell.slot);
+      break;
+    }
+    case 'pause':
+      App.run(() => App.api('/api/reception', { paused: !S.receptionPaused }), S.receptionPaused ? '受付を再開しました' : '受付を休止しました');
+      break;
+    case 'callNext':
+      if (!bid) return App.toast('左のブースカードを選んでください', true);
+      boothApi(bid, { action: 'callNext' }, `ブース${bid} の次の番号を呼び出しました`);
+      break;
+    case 'recall': {
+      if (!bid) return App.toast('左のブースカードを選んでください', true);
+      const c = callingOf(bid);
+      if (!c) return App.toast('呼出中の番号がありません', true);
+      ticketApi(c.id, { action: 'recall' }, `${c.code} を再呼出しました`);
+      break;
+    }
+    case 'toIssue':
+      setTab('issue');
+      break;
+  }
+};
+
+function toggleSlot(boothId, time) {
+  const s = slotOf(boothId, time);
+  if (!s) return;
+  App.run(() => App.api('/api/slots/action', { boothId, slotTime: time, action: s.closed ? 'open' : 'close' }),
+    `ブース${boothId} ${time} を${s.closed ? '再開' : '締切'}しました`);
+}
+
+function confirmBox(msg, ok) {
+  App.modal(`<h3>${App.esc(msg)}</h3><div class="actions"><button class="btn" data-x>やめる</button><button class="btn red" data-ok>はい</button></div>`, (m, close) => {
+    m.querySelector('[data-x]').onclick = close;
+    m.querySelector('[data-ok]').onclick = () => { close(); ok(); };
+  });
+}
+
+function peopleBox(t) {
+  App.modal(`<h3>${App.esc(t.code)} の人数変更</h3>
+    <label>人数（子どもを含む） <input type="number" min="1" max="${S.config.capacity}" id="pp" value="${t.people}"></label>
+    <div class="actions"><button class="btn" data-x>やめる</button><button class="btn green" data-ok>変更</button></div>`, (m, close) => {
+    m.querySelector('[data-x]').onclick = close;
+    m.querySelector('[data-ok]').onclick = async () => {
+      const r = await ticketApi(t.id, { action: 'people', people: Number(m.querySelector('#pp').value) }, '人数を変更しました');
+      if (r) close();
+    };
+  });
+}
+
+// ------------------------------------------------------------ 呼出・案内
+function renderBooths() {
+  const now = App.now();
+  const exp = S.config.experienceMinutes;
+  $('#bcards').innerHTML = S.booths.map((b) => {
+    const cmap = { idle: 'idle', running: 'playing', prep: 'prep', stop: 'stopped' };
+    let cls = cmap[b.status];
+    let st = App.BOOTH_LABEL[b.status];
+    let cur = '<span class="no num">—</span>', timer = '', bar = 0;
+    if (b.current) {
+      const el = (now - App.ts(b.startedAt || b.current.startedAt)) / 1000;
+      const rem = exp * 60 - el;
+      bar = Math.min(100, (el / (exp * 60)) * 100);
+      if (b.status === 'running' && rem < 0) { cls = 'over'; st = '時間超過'; }
+      cur = `<span class="no num">${App.esc(b.current.code)}<small>${b.current.people}名</small></span>`;
+      timer = `<span class="timer num">${rem < 0 ? '+' : ''}${fmtSec(rem)}</span>`;
+    } else if (b.status === 'prep') {
+      timer = '<span class="timer">清掃</span>';
+    }
+    const c = callingOf(b.id);
+    let nx;
+    if (c) nx = `次：<b>${App.esc(c.code)}</b>（${c.people}名・${c.slotTime ? c.slotTime + '枠' : '順番待ち'}）呼出中 ${App.hm(App.ts(c.calledAt))}〜`;
+    else if (b.next) nx = `次：${App.esc(b.next.code)}（${b.next.people}名・${b.next.slotTime ? b.next.slotTime + '枠' : '順番待ち'}）待ち`;
+    else nx = '次：なし';
+    const running = b.status === 'running';
+    return `<div class="bcard ${cls} ${ui.booth === b.id ? 'sel' : ''}" data-b="${App.esc(b.id)}">
+      <div class="letter"><small>ブース</small>${App.esc(b.id)}</div>
+      <div class="body">
+        <div class="top">
+          <div class="st"><span>${st}</span><small>${App.esc(b.name)}・待ち${b.waitingCount}組</small></div>
+          <div class="cur">${cur}${timer}</div>
+          <div class="bar"><div style="width:${bar}%"></div></div>
+          <div class="nx">${nx}</div>
+        </div>
+        <div class="btns">
+          <button class="btn green" data-a="start" ${!running && (c || b.next) ? '' : 'disabled'}>体験開始</button>
+          <button class="btn" data-a="end" ${running ? '' : 'disabled'}>体験終了</button>
+          <button class="btn purple ${b.status === 'prep' ? 'on' : ''}" data-a="${b.status === 'prep' ? 'idle' : 'prep'}" ${running ? 'disabled' : ''}>準備中</button>
+          <button class="btn red ${b.status === 'stop' ? 'on' : ''}" data-a="${b.status === 'stop' ? 'idle' : 'stop'}" ${running ? 'disabled' : ''}>${b.status === 'stop' ? '再開' : '停止'}</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+$('#bcards').onclick = (e) => {
+  const card = e.target.closest('.bcard');
+  if (!card) return;
+  const id = card.dataset.b;
+  const btn = e.target.closest('button');
+  if (btn) {
+    const a = btn.dataset.a;
+    const label = { start: '体験を開始しました', end: '体験を終了しました（準備中）', stop: 'ブースを停止しました', idle: 'ブースを空きにしました', prep: '準備中にしました' }[a];
+    const body = { action: a };
+    if (a === 'start') { const c = callingOf(id); if (c) body.ticketId = c.id; }
+    boothApi(id, body, label);
+  }
+  ui.booth = id;
+  renderBooths();
+};
+
+function slotCellClass(s) {
+  if (s.closed) return ['closed', '締切'];
+  if (s.past) return ['ended', '終了'];
+  if (s.remaining === 0) return ['full', '満'];
+  if (s.remaining === 1) return ['few', '残1'];
+  return ['', '残' + s.remaining];
+}
+function slotTable(id) {
+  const head = `<tr><th>時刻</th>${S.booths.map((b) => `<th>${App.esc(b.id)}</th>`).join('')}</tr>`;
+  const rows = S.slots.map((sl) => `<tr class="${sl.current ? 'now' : ''}" ${sl.current ? `id="${id}-now"` : ''}><td class="time num">${sl.time}</td>${S.booths.map((b) => {
+    const s = slotOf(b.id, sl.time);
+    const [c, label] = slotCellClass(s);
+    const sel = ui.cell && ui.cell.booth === b.id && ui.cell.slot === sl.time ? 'selcell' : '';
+    return `<td class="${c} ${sel}" data-b="${App.esc(b.id)}" data-s="${sl.time}">${label}</td>`;
+  }).join('')}</tr>`).join('');
+  return `<table class="grid">${head}${rows}</table>`;
+}
+let scrolledNow = false;
+function renderSlots() {
+  const box = $('#sgrid');
+  const top = box.scrollTop;
+  box.innerHTML = slotTable('m');
+  box.scrollTop = top;
+  if (!scrolledNow) {
+    const n = document.getElementById('m-now');
+    if (n) box.scrollTop = Math.max(0, n.offsetTop - 120);
+    scrolledNow = true;
+  }
+}
+$('#sgrid').onclick = (e) => {
+  const td = e.target.closest('td[data-b]');
+  if (!td) return;
+  ui.cell = { booth: td.dataset.b, slot: td.dataset.s };
+  renderSlots();
+};
+
+function renderWaits() {
+  const now = App.now();
+  const called = S.waiting.filter((t) => t.status === 'called').sort((a, b) => App.ts(b.calledAt) - App.ts(a.calledAt))[0];
+  const waits = S.booths.filter((b) => b.status !== 'stop').map((b) => b.queueEstimateMin);
+  $('#wsum').innerHTML = `
+    <div><small>待ち</small><b class="num">${S.stats.waitingGroups}</b>組 <b class="num">${S.stats.waitingPeople}</b>人</div>
+    <div><small>順番待ちの目安</small>約 <b class="num">${waits.length ? Math.max.apply(null, waits) : 0}</b> 分</div>
+    <div><small>呼出中</small><b class="num">${called ? App.esc(called.code) : '—'}</b></div>`;
+  const rows = S.waiting.concat(S.absent || []);
+  const box = $('#wlist');
+  const top = box.scrollTop;
+  box.innerHTML = `<table class="wl"><tr><th></th><th style="text-align:left">番号</th><th>ブース</th><th>人数</th><th>種別</th><th>発券</th><th>待ち</th><th></th></tr>
+    ${rows.map((t) => {
+      const w = Math.floor((now - App.ts(t.issuedAt)) / 60000);
+      const wc = w >= 30 ? 'w3' : w >= 20 ? 'w2' : '';
+      return `<tr class="${t.status} ${ui.ticket === t.id ? 'sel' : ''}" data-t="${t.id}">
+        <td>${t.status === 'absent' ? '<span style="font-size:1.1rem">不在</span>' : `<button class="btn green" data-a="${t.status === 'called' ? 'recall' : 'call'}">${t.status === 'called' ? '再呼出' : '呼出'}</button>`}</td>
+        <td class="no num">${App.esc(t.code)}</td>
+        <td>${App.esc(t.boothId)}</td>
+        <td class="num">${t.people}</td>
+        <td>${kindHtml(t)}</td>
+        <td class="num">${App.hm(App.ts(t.issuedAt))}</td>
+        <td><span class="wait-m num ${wc}">${w}分</span></td>
+        <td>${t.status === 'absent' ? '<button class="btn" data-a="restore">戻す</button>' : '<button class="btn" data-a="absent">不在</button>'}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="8" style="padding:2rem;color:var(--muted)">待っている整理券はありません</td></tr>'}
+  </table>`;
+  box.scrollTop = top;
+}
+$('#wlist').onclick = (e) => {
+  const tr = e.target.closest('tr[data-t]');
+  if (!tr) return;
+  const t = tk(Number(tr.dataset.t));
+  if (!t) return;
+  ui.ticket = t.id;
+  const btn = e.target.closest('button');
+  if (btn) {
+    const a = btn.dataset.a;
+    const msg = { call: `${t.code} を呼び出しました`, recall: `${t.code} を再呼出しました`, absent: `${t.code} を不在にしました`, restore: `${t.code} を待ちに戻しました` }[a];
+    ticketApi(t.id, { action: a }, msg);
+  }
+  renderWaits();
+};
+
+// ------------------------------------------------------------ 整理券発行
+function renderIssue() {
+  const p = $('#p-issue');
+  if (!iss.booth && S.booths.length) iss.booth = S.booths[0].id;
+  const b = booth(iss.booth);
+  if (!b) { p.innerHTML = ''; return; }
+  const cap = S.config.capacity;
+  const people = iss.adults + iss.children;
+  const slotObj = iss.type === 'slot' && iss.slot ? slotOf(b.id, iss.slot) : null;
+  if (slotObj && !slotObj.available) iss.slot = null;
+  const visible = boothSlots(b.id).filter((s) => !s.past);
+  const ok = people >= 1 && people <= cap && (iss.type === 'queue' || iss.slot) && (iss.children === 0 || iss.agreed) && b.status !== 'stop';
+  const gather = iss.type === 'slot' && iss.slot ? App.minToHm(App.hmToMin(iss.slot) - 5) : null;
+
+  p.innerHTML = `
+    <div class="issue-col" style="flex:1.1">
+      <div class="step-h"><i>1</i>体験を選ぶ</div>
+      ${S.booths.map((x) => `<button class="ib ${x.id === iss.booth ? 'on' : ''}" data-b="${App.esc(x.id)}">
+        <div class="r1"><b>ブース ${App.esc(x.id)}</b><span>${App.esc(x.name)}・${S.config.experienceMinutes}分</span></div>
+        <div class="r2"><span>${App.BOOTH_LABEL[x.status]}</span><span>次の空き枠 ${x.nextSlot || '—'}</span></div></button>`).join('')}
+      <div class="step-h"><i>2</i>受付の種類</div>
+      <div class="types">
+        <button data-type="slot" class="${iss.type === 'slot' ? 'on' : ''}">時間枠を指定<small>予約・時間指定</small></button>
+        <button data-type="queue" class="${iss.type === 'queue' ? 'on' : ''}">順番待ち<small>空き次第ご案内（約${b.queueEstimateMin}分）</small></button>
+      </div>
+    </div>
+    <div class="issue-col" style="flex:1.3">
+      <div class="step-h"><i>3</i>時間枠（ブース ${App.esc(b.id)}）</div>
+      ${iss.type === 'slot' ? `<div class="islots">${visible.map((s) => {
+        const lbl = s.closed ? '締切' : s.remaining === 0 ? '満席' : `残り ${s.remaining}名`;
+        return `<button data-s="${s.slot}" class="${iss.slot === s.slot ? 'on' : ''} ${s.remaining === 0 ? 'full' : ''}" ${s.available ? '' : 'disabled'}><b class="num">${s.slot}</b><small>${lbl}</small></button>`;
+      }).join('') || '<div>本日の時間枠は終了しました</div>'}</div>` : '<div style="color:var(--muted)">順番待ちは時間枠を選びません</div>'}
+      <div class="step-h"><i>4</i>人数</div>
+      <div class="pc"><span>大人</span><button class="btn" data-p="adults,-1">−</button><span class="n num">${iss.adults}</span><button class="btn" data-p="adults,1">＋</button></div>
+      <div class="pc"><span>子ども</span><button class="btn" data-p="children,-1">−</button><span class="n num">${iss.children}</span><button class="btn" data-p="children,1">＋</button></div>
+      <div class="total"><span>合計（1組・1枠 ${cap}名まで）</span><b class="num">${people} 名</b></div>
+      <label class="agree"><input type="checkbox" id="agree" ${iss.agreed ? 'checked' : ''}> 保護者の同意を確認した（小学生以下）</label>
+    </div>
+    <div class="issue-col" style="flex:1.2">
+      <div class="step-h"><i>5</i>確認して発券</div>
+      <div class="preview"><div class="mini">
+        <div>${App.esc(S.config.eventName)}</div><b>ロボット体験 整理券</b>
+        <div style="border-top:1px dashed #000;margin:.4rem 0"></div>
+        <div>整理券番号</div>
+        <div class="no num">${App.esc(b.id)}-???</div>
+        <b>ブース ${App.esc(b.id)}　${iss.type === 'slot' ? (iss.slot ? iss.slot + '〜' : '（時間未選択）') : '順番待ち'}</b>
+        <div>${people}人</div>
+        ${gather ? `<div>${gather} までにブース前へ</div>` : ''}
+        <div class="qr">${App.qrSvg('preview', 2)}</div>
+        <div style="font-size:1rem">呼出状況をスマホで確認</div>
+      </div></div>
+      <div class="ibtns"><button class="btn" id="iclear">クリア</button><button class="btn green" id="ido" ${ok ? '' : 'disabled'}>発 券</button></div>
+    </div>`;
+}
+$('#p-issue').onclick = async (e) => {
+  const el = e.target.closest('button');
+  if (!el) return;
+  const cap = S.config.capacity;
+  if (el.dataset.b) { iss.booth = el.dataset.b; iss.slot = null; }
+  else if (el.dataset.type) { iss.type = el.dataset.type; iss.slot = null; }
+  else if (el.dataset.s) { iss.slot = el.dataset.s; }
+  else if (el.dataset.p) {
+    const [k, d] = el.dataset.p.split(',');
+    iss[k] = Math.max(0, Math.min(cap, iss[k] + Number(d)));
+  } else if (el.id === 'iclear') {
+    Object.assign(iss, { type: 'slot', slot: null, adults: 1, children: 0, agreed: false });
+  } else if (el.id === 'ido') {
+    el.disabled = true;
+    const body = { boothId: iss.booth, type: iss.type, people: iss.adults + iss.children, children: iss.children };
+    if (iss.type === 'slot') body.slotTime = iss.slot;
+    const r = await App.run(() => App.api('/api/tickets', body), (r) => `${r.ticket.code} を発券しました`);
+    if (r) {
+      App.printTicket(r.ticket, r.boothName, r.eventName);
+      Object.assign(iss, { slot: null, adults: 1, children: 0, agreed: false });
+    }
+  }
+  renderIssue();
+};
+$('#p-issue').onchange = (e) => { if (e.target.id === 'agree') { iss.agreed = e.target.checked; renderIssue(); } };
+
+// ------------------------------------------------------------ 時間枠タブ
+function renderSlotsTab() {
+  const c = S.config;
+  $('#p-slots').innerHTML = `
+    <div class="form" style="width:34%">
+      <h3>時間枠の設定（サーバー側）</h3>
+      <table class="stats">
+        <tr><td>営業時間</td><td>${c.openTime}〜${c.closeTime}</td></tr>
+        <tr><td>枠の長さ</td><td>${c.slotMinutes}分</td></tr>
+        <tr><td>1枠の定員・1枚の上限</td><td>${c.capacity}名</td></tr>
+        <tr><td>体験時間の目安</td><td>${c.experienceMinutes}分</td></tr>
+      </table>
+      <p style="color:var(--muted);font-size:1.2rem">これらはサーバーの wrangler.toml の [vars] で変更し、npm run deploy で反映します。</p>
+    </div>
+    <div class="colbox" style="flex:1">
+      <div class="sec-title"><b>締切の切り替え</b><small>マスをタップすると締切／再開</small></div>
+      <div class="sgrid" id="sgrid2">${slotTable('s')}</div>
+    </div>`;
+  $('#sgrid2').onclick = (e) => {
+    const td = e.target.closest('td[data-b]');
+    if (td) toggleSlot(td.dataset.b, td.dataset.s);
+  };
+}
+
+// ------------------------------------------------------------ ブース管理タブ
+function renderBoothsTab() {
+  $('#p-booths').innerHTML = `
+    <div class="form" style="width:60%">
+      <h3>ブースの表示名</h3>
+      ${S.booths.map((b) => `<label><span>ブース ${App.esc(b.id)}</span>
+        <input data-name="${App.esc(b.id)}" value="${App.esc(b.name)}" maxlength="20" style="width:22rem">
+        <button class="btn blue" data-save="${App.esc(b.id)}">変更</button>
+        <span style="width:auto">体験済 ${b.doneGroups}組 ${b.donePeople}人${b.avgDurationSec ? `・平均 ${Math.round(b.avgDurationSec / 60 * 10) / 10}分` : ''}</span></label>`).join('')}
+      <p style="color:var(--muted);font-size:1.2rem">表示名は 1〜20 文字です。ブースの数はサーバーの schema.sql で決まります。</p>
+    </div>`;
+  $('#p-booths').onclick = (e) => {
+    const id = e.target.dataset && e.target.dataset.save;
+    if (!id) return;
+    const name = $(`[data-name="${id}"]`).value.trim();
+    boothApi(id, { action: 'rename', name }, '表示名を変更しました');
+  };
+}
+
+// ------------------------------------------------------------ 集計タブ
+async function loadStats() {
+  try { stats = await App.api('/api/stats'); } catch (e) { App.toast(e.message, true); }
+  if (tab === 'stats') renderStatsTab();
+}
+function renderStatsTab() {
+  const p = $('#p-stats');
+  if (!stats) { p.innerHTML = '<div>読み込み中…</div>'; return; }
+  const st = stats;
+  const by = (o, k) => (o && o[k]) || 0;
+  p.innerHTML = `
+    <div class="colbox" style="flex:2;gap:1rem">
+      <table class="stats">
+        <tr><th>項目</th><th>値</th></tr>
+        <tr><td>発券数（取消を除く）</td><td>${st.issued} 枚 ／ ${st.issuedPeople} 人（子ども ${st.children} 人）</td></tr>
+        <tr><td>種類</td><td>時間枠 ${by(st.byType, 'slot')} ／ 順番待ち ${by(st.byType, 'queue')}</td></tr>
+        <tr><td>発券元</td><td>スタッフ ${by(st.bySource, 'staff')} ／ 発券機 ${by(st.bySource, 'kiosk')} ／ Web予約 ${by(st.bySource, 'web')}</td></tr>
+        <tr><td>状態</td><td>待ち ${by(st.byStatus, 'waiting')} ／ 体験中 ${by(st.byStatus, 'inBooth')} ／ 体験済 ${by(st.byStatus, 'done')} ／ 不在 ${by(st.byStatus, 'absent')} ／ 取消 ${by(st.byStatus, 'cancelled')}</td></tr>
+        <tr><td>体験済みの人数</td><td>${st.donePeople} 人</td></tr>
+      </table>
+      <div><button class="btn" id="st-reload">更新</button></div>
+    </div>
+    <div class="colbox" style="flex:1"><table class="stats"><tr><th>時間帯</th><th>発券</th><th>体験済</th><th>人数</th></tr>
+      ${(st.hourly || []).map((h) => `<tr><td>${h.hour}時台</td><td>${h.issued}</td><td>${h.done}</td><td>${h.people}</td></tr>`).join('') || '<tr><td colspan="4">まだありません</td></tr>'}
+    </table></div>`;
+  $('#st-reload').onclick = loadStats;
+}
+
+// ------------------------------------------------------------ メンテナンスタブ
+function renderMaintTab() {
+  const c = App.getConfig();
+  $('#p-maint').innerHTML = `
+    <div class="form" style="width:50%">
+      <h3>接続設定（この端末）</h3>
+      <p>サーバー：${App.esc(c.api)}<br>トークン：${c.token ? '設定済み' : '未設定'}</p>
+      <button class="btn blue" id="m-setup">接続設定を変更</button>
+      <h3 style="margin-top:2rem">イベント</h3>
+      <p>イベント名：${App.esc(S.config.eventName)}（サーバーの wrangler.toml で変更）<br>日付：${App.esc(S.date)}　版番号：${S.version}</p>
+      <p style="color:var(--muted);font-size:1.2rem">前日のリセットはサーバーで npm run db:init:remote を実行します（整理券・予約・締切・ブース名がすべて消えます）。</p>
+    </div>
+    <div class="form links" style="flex:1">
+      <h3>各端末で開く画面</h3>
+      <a href="kiosk.html" target="_blank">セルフ発券機（ブラウザ版）　${location.origin}/kiosk.html</a>
+      <a href="display.html" target="_blank">呼出モニター　${location.origin}/display.html</a>
+      <a href="checkin.html" target="_blank">ハンディ受付チェック　${location.origin}/checkin.html</a>
+      <a href="staff.html" target="_blank">スタッフ端末　${location.origin}/staff.html</a>
+      <p style="color:var(--muted);font-size:1.2rem">各端末で最初に「接続設定」でトークンを入れてください。スタッフ端末・ハンディは STAFF_TOKEN、呼出モニターは KIOSK_TOKEN で動きます。<br>お客様の待ち状況ページはサーバーの /t/〜 で、モバイル回線からも見られます。</p>
+    </div>`;
+  $('#m-setup').onclick = () => App.setupDialog('スタッフ用トークン（STAFF_TOKEN）');
+}
+
+// ------------------------------------------------------------ 全体
+function renderHeader() {
+  $('#ev').textContent = S.config.eventName;
+  $('#clock').textContent = `${S.date.replace(/-/g, '/')} ${App.nowHm()}`;
+  const k = $('#kiosk');
+  k.textContent = S.receptionPaused ? '受付 休止中' : '受付 稼働中';
+  k.classList.toggle('off', S.receptionPaused);
+  $('#pauseBtn').textContent = S.receptionPaused ? '受付再開' : '受付休止';
+  $('#pauseBtn').classList.toggle('on', S.receptionPaused);
+  $('#totals').innerHTML = `本日 発券<b class="num">${S.stats.issued}</b> 体験済<b class="num">${S.stats.done}</b> 不在<b class="num">${S.stats.absent}</b> 取消<b class="num">${S.stats.cancelled}</b>`;
+}
+
+function renderAll(force) {
+  if (!S) return;
+  renderHeader();
+  if (tab === 'main') { renderBooths(); renderSlots(); renderWaits(); }
+  else if (tab === 'issue') renderIssue();
+  else if (tab === 'stats') renderStatsTab();
+  else if (tab === 'slots') { if (force) renderSlotsTab(); else { const g = $('#sgrid2'); if (g) g.innerHTML = slotTable('s'); } }
+  else if (force && tab === 'booths') renderBoothsTab();
+  else if (tab === 'maint') renderMaintTab();
+}
+
+if (!App.isConfigured()) App.setupDialog('スタッフ用トークン（STAFF_TOKEN）');
+App.onState((s) => {
+  S = s;
+  if (ui.ticket && !tk(ui.ticket)) ui.ticket = null;
+  renderAll(!$('#bcards').innerHTML);
+});
+setInterval(() => { if (S && tab === 'main') { renderBooths(); renderHeader(); } }, 1000);
+setInterval(() => { if (S && tab === 'main') renderWaits(); }, 30000);
+</script>
+</body>
+</html>

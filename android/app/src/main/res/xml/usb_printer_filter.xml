@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Posiflex PP-7600 Thermal Printer -->
+    <usb-device vendor-id="3386" product-id="889" />
+    <!-- QR リーダー（シリアル）: Opticon（USB-COM）、FTDI、Silicon Labs CP210x、WCH CH34x、Prolific PL2303 -->
+    <usb-device vendor-id="1626" />
+    <usb-device vendor-id="1027" />
+    <usb-device vendor-id="4292" />
+    <usb-device vendor-id="6790" />
+    <usb-device vendor-id="1659" />
+</resources>

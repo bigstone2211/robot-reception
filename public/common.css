@@ -1,0 +1,58 @@
+:root {
+  --navy: #1d2b55;
+  --navy-2: #2a3a6b;
+  --bg: #e6eaf1;
+  --panel: #ffffff;
+  --line: #c9d0dc;
+  --text: #1a2233;
+  --muted: #6b7487;
+  --cyan: #4cc3ea;
+  --red: #e5484d;
+  --purple: #b48ce0;
+  --yellow: #f6d02f;
+  --green: #5cc46b;
+  --green-dark: #3fa650;
+  --blue: #3c7fe0;
+  --gray: #8a93a3;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+.num { font-family: "Inter", "Segoe UI", "Roboto", "Helvetica Neue", Arial, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+
+.btn {
+  border: 1px solid #b7bfcc; background: linear-gradient(#fff, #eef1f5); color: var(--text);
+  border-radius: 6px; padding: 8px 14px; font-weight: 600;
+}
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn.green { background: var(--green); border-color: var(--green-dark); color: #fff; }
+.btn.blue { background: var(--blue); border-color: #2c64b8; color: #fff; }
+.btn.red { background: var(--red); border-color: #b9343a; color: #fff; }
+.btn.purple { background: var(--purple); border-color: #8f68bd; color: #fff; }
+.btn.navy { background: var(--navy); border-color: var(--navy); color: #fff; }
+.btn.on { outline: 3px solid var(--yellow); outline-offset: -3px; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+  background: rgba(20, 28, 48, .94); color: #fff; padding: 12px 22px; border-radius: 10px;
+  font-size: 18px; z-index: 1000; box-shadow: 0 6px 24px rgba(0,0,0,.3); max-width: 90vw; text-align: center;
+}
+.toast.error { background: #b9343a; }
+.conn-lost {
+  position: fixed; top: 0; left: 0; right: 0; background: var(--red); color: #fff; text-align: center;
+  padding: 6px; font-weight: 700; z-index: 999;
+}
+.print-frame { position: fixed; width: 0; height: 0; border: 0; visibility: hidden; }
+
+/* modal */
+.modal-back { position: fixed; inset: 0; background: rgba(10, 16, 32, .5); display: flex; align-items: center; justify-content: center; z-index: 900; }
+.modal { background: #fff; border-radius: 12px; padding: 22px 24px; min-width: 340px; max-width: 92vw; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+.modal h3 { margin: 0 0 14px; }
+.modal .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }

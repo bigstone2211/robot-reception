@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>受付チェック | ロボット体験</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="common.css">
+<style>
+  body { display: flex; flex-direction: column; min-height: 100vh; }
+  header { background: var(--navy); color: #fff; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
+  header b { font-size: 18px; }
+  main { padding: 12px; flex: 1; display: flex; flex-direction: column; gap: 12px; }
+  .scan { display: flex; gap: 8px; }
+  .scan input { flex: 1; font-size: 20px; padding: 10px; border: 2px solid var(--navy); border-radius: 8px; min-width: 0; }
+  .hint { font-size: 13px; color: var(--muted); }
+  .result { border-radius: 12px; padding: 16px; text-align: center; color: #fff; }
+  .result.ok { background: var(--green-dark); }
+  .result.warn { background: #d39a00; }
+  .result.ng { background: var(--red); }
+  .result .head { font-size: 22px; font-weight: 800; }
+  .result .no { font-size: 56px; font-weight: 600; line-height: 1.1; }
+  .result .meta { font-size: 17px; }
+  .result .msg { font-size: 15px; margin-top: 6px; }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .acts .btn { padding: 14px; font-size: 17px; }
+  .log { font-size: 13px; background: #fff; border-radius: 8px; padding: 8px 10px; }
+  .log div { padding: 3px 0; border-bottom: 1px solid #eef0f4; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<header><b>受付チェック</b><span><span class="num" id="clock"></span> <button class="btn" id="setup" style="padding:2px 8px;margin-left:8px">設定</button></span></header>
+<main>
+  <form class="scan" id="form">
+    <input id="code" autocomplete="off" placeholder="QRを読む / 番号を入力（例 A-016）" autofocus>
+    <button class="btn navy">確認</button>
+  </form>
+  <div class="hint">ハンディターミナルのスキャナで整理券の QR を読み取ってください。待ち・呼出中なら、そのまま呼出や体験開始ができます。</div>
+  <div id="result"></div>
+  <div class="log" id="log"></div>
+</main>
+<script src="common.js"></script>
+<script>
+'use strict';
+var input = document.getElementById('code');
+var result = document.getElementById('result');
+var logEl = document.getElementById('log');
+var log = [];
+var S = null;
+
+document.getElementById('setup').onclick = function () { App.setupDialog('スタッフ用トークン（STAFF_TOKEN）'); };
+if (!App.isConfigured()) App.setupDialog('スタッフ用トークン（STAFF_TOKEN）');
+App.onState(function (s) { S = s; });
+
+function beep(ok) {
+  try {
+    var a = new (window.AudioContext || window.webkitAudioContext)();
+    var o = a.createOscillator(), g = a.createGain();
+    o.frequency.value = ok ? 1200 : 300; g.gain.value = 0.2;
+    o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + (ok ? 0.12 : 0.4));
+  } catch (e) {}
+}
+
+// 読み取った文字列 → 整理券（/t/<publicKey> の URL、または A-016 の番号）
+function find(code) {
+  code = code.trim();
+  var all = S.waiting.concat(S.absent || []);
+  var m = code.match(/\/t\/([A-Za-z0-9_-]+)/);
+  if (m) return { ticket: all.filter(function (t) { return t.publicKey === m[1]; })[0], key: m[1] };
+  var c = code.replace(/\s/g, '').toUpperCase();
+  return { ticket: all.filter(function (t) { return t.code === c; })[0], key: c };
+}
+
+function show(level, head, t, msg, acts) {
+  result.innerHTML = '<div class="result ' + level + '"><div class="head">' + App.esc(head) + '</div>' +
+    (t ? '<div class="no num">' + App.esc(t.code) + '</div><div class="meta">ブース ' + App.esc(t.boothId) + '　' +
+      (t.slotTime ? t.slotTime + '〜' : '順番待ち') + '　' + t.people + '名（' + App.STATUS_LABEL[t.status] + '）</div>' : '') +
+    (msg ? '<div class="msg">' + App.esc(msg) + '</div>' : '') + '</div>' +
+    (acts ? '<div class="acts">' + acts + '</div>' : '');
+}
+
+function check(code) {
+  if (!code.trim()) return;
+  if (!S) { App.toast('サーバーの状態を読み込み中です', true); return; }
+  if (/^RKR:/i.test(code.trim())) {
+    beep(false);
+    show('warn', 'Web 予約の QR です', null, '予約の QR です。発券機で整理券に引き換えてください');
+    return;
+  }
+  var f = find(code);
+  var t = f.ticket;
+  var head, level = 'ok', msg = '', acts = '';
+  if (!t) {
+    beep(false);
+    show('ng', '待ちの一覧にありません', null, '体験済み・取消・別の日の整理券の可能性があります（' + f.key + '）');
+    addLog(f.key, '該当なし');
+    return;
+  }
+  if (t.status === 'absent') {
+    level = 'warn'; head = '不在になっている券です';
+    acts = '<button class="btn" data-a="restore">待ちに戻す</button><button class="btn blue" data-a="call">ブース ' + App.esc(t.boothId) + ' で呼出</button>';
+  } else {
+    head = t.status === 'called' ? '呼出中・ご案内できます' : '受付OK';
+    if (t.slotTime) {
+      var diff = App.hmToMin(t.slotTime) - App.nowMin();
+      if (diff > 20) { level = 'warn'; head = '受付OK（時間前）'; msg = t.slotTime + ' の枠です。' + App.gatherAt(t) + ' 頃にお越しください'; }
+    }
+    acts = '<button class="btn blue" data-a="' + (t.status === 'called' ? 'recall' : 'call') + '">' + (t.status === 'called' ? '再呼出' : 'ブース ' + App.esc(t.boothId) + ' で呼出') + '</button>' +
+      '<button class="btn green" data-a="start">体験開始</button>';
+  }
+  beep(level !== 'ng');
+  show(level, head, t, msg, acts);
+  result.querySelectorAll('[data-a]').forEach(function (b) {
+    b.onclick = function () {
+      var a = b.dataset.a;
+      var p = a === 'start'
+        ? App.api('/api/booths/' + t.boothId + '/action', { action: 'start', ticketId: t.id })
+        : App.api('/api/tickets/' + t.id + '/action', { action: a });
+      var label = { start: '体験開始', call: '呼出', recall: '再呼出', restore: '待ちに戻しました' }[a];
+      p.then(function () { App.toast(t.code + ' ' + label); addLog(t.code, label); App.refresh(); result.innerHTML = ''; input.focus(); })
+       .catch(function (e) { App.toast(e.message, true); });
+    };
+  });
+  addLog(t.code, head);
+}
+
+function addLog(no, head) {
+  log.unshift({ time: App.nowHm(), no: no, head: head });
+  log.length = Math.min(log.length, 8);
+  logEl.innerHTML = log.map(function (l) { return '<div><span>' + l.time + '　' + App.esc(l.no) + '</span><span>' + App.esc(l.head) + '</span></div>'; }).join('');
+}
+
+document.getElementById('form').onsubmit = function (e) {
+  e.preventDefault();
+  var v = input.value;
+  input.value = '';
+  check(v);
+  input.focus();
+};
+// スキャナ入力を取りこぼさないよう、常に入力欄にフォーカスを戻す
+document.addEventListener('click', function (e) { if (!e.target.closest('button') && !e.target.closest('.modal')) input.focus(); });
+function tick() { document.getElementById('clock').textContent = App.nowHm(); }
+setInterval(tick, 5000); tick();
+</script>
+</body>
+</html>

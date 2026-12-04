@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ロボット体験 呼出状況</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="common.css">
+<style>
+  html { font-size: min(1.05vw, 1.85vh); }
+  body { background: #0f1830; color: #fff; display: flex; flex-direction: column; height: 100vh; overflow: hidden; cursor: none; }
+  header { background: var(--navy); display: flex; justify-content: space-between; align-items: center; padding: 1.4rem 2.4rem; }
+  header h1 { margin: 0; font-size: 2.6rem; }
+  header .clock { font-size: 2.6rem; font-weight: 600; }
+  .cols { flex: 1; min-height: 0; display: grid; gap: 1.6rem; padding: 1.6rem 2.4rem; }
+  .col { display: flex; flex-direction: column; border: 2px solid #3b4a75; border-radius: .4rem; overflow: hidden; background: #28324b; }
+  .col .head { background: var(--navy-2); display: flex; justify-content: space-between; align-items: baseline; padding: .8rem 1.4rem; }
+  .col .head b { font-size: 2.6rem; }
+  .col .head span { font-size: 1.4rem; opacity: .9; }
+  .col .main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 1rem; }
+  .col.calling .main { background: var(--cyan); color: #0a1328; }
+  .col.playing .main { background: #2f4a80; }
+  .col.idle .main { background: #2f6b45; }
+  .col .state { font-size: 2.2rem; font-weight: 700; }
+  .col .no { font-size: min(calc(24vw / var(--n)), 19vh); font-weight: 600; line-height: 1.05; margin: .5rem 0; white-space: nowrap; }
+  .col .no.dim { opacity: .55; font-size: min(calc(18vw / var(--n)), 13vh); }
+  .col .sub { font-size: 2rem; }
+  .col .next { background: #1b2440; padding: 1rem 1.4rem; }
+  .col .next small { font-size: 1.4rem; opacity: .85; }
+  .col .next div { font-size: min(calc(10vw / var(--n)), 6.5vh); font-weight: 600; letter-spacing: .03em; white-space: nowrap; overflow: hidden; min-height: 1.2em; }
+  .col .next div span { margin-right: .6em; }
+  .col.flash .main { animation: flash 1s ease-in-out 6; }
+  @keyframes flash { 50% { background: #fff; } }
+  footer { background: #1b2440; display: flex; align-items: center; gap: 2.4rem; padding: 1.2rem 2.4rem; }
+  footer .wait { background: var(--yellow); color: #000; padding: .4rem 1.4rem; border-radius: .3rem; }
+  footer .wait small { display: block; font-size: 1.2rem; }
+  footer .wait b { font-size: 3.2rem; }
+  footer p { margin: 0; font-size: 2.1rem; line-height: 1.5; }
+  .unlock { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: flex; align-items: center; justify-content: center; font-size: 2.4rem; cursor: pointer; z-index: 50; text-align: center; line-height: 1.7; }
+</style>
+</head>
+<body>
+<header><h1>ロボット体験 呼出状況</h1><div class="clock num" id="clock"></div></header>
+<div class="cols" id="cols"></div>
+<footer>
+  <div class="wait"><small>順番待ちの目安</small><b class="num" id="wait">—</b></div>
+  <p>番号が表示されたら、整理券を持ってブースへお越しください。<br>整理券は入口の発券機でお取りください。</p>
+</footer>
+<div class="unlock" id="unlock"><div>画面をクリック（タップ）すると<br>呼び出し音が鳴るようになります<br><button class="btn" id="setup" style="font-size:1.4rem;margin-top:2rem">接続設定</button></div></div>
+
+<script src="common.js"></script>
+<script>
+'use strict';
+var flashUntil = {};
+var soundOn = false;
+var seenCalls = null; // ticketId -> calledAt（初回は鳴らさない）
+
+document.getElementById('setup').onclick = function (e) {
+  e.stopPropagation();
+  App.setupDialog('トークン（KIOSK_TOKEN か STAFF_TOKEN）');
+};
+document.getElementById('unlock').onclick = function (e) {
+  if (e.target.id === 'setup') return;
+  App.unlockAudio();
+  soundOn = true;
+  e.currentTarget.remove();
+  if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
+};
+
+function speak(text) {
+  if (!soundOn || !window.speechSynthesis) return;
+  var u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ja-JP';
+  u.rate = 0.95;
+  speechSynthesis.speak(u);
+}
+function readNo(no) { var a = no.split('-'); return a[0] + 'の' + Number(a[1]) + '番'; }
+
+var S = null;
+function calling(boothId) {
+  var c = S.waiting.filter(function (t) { return t.boothId === boothId && t.status === 'called'; });
+  c.sort(function (a, b) { return App.ts(b.calledAt) - App.ts(a.calledAt); });
+  return c[0] || null;
+}
+function render() {
+  if (!S) return;
+  document.getElementById('clock').textContent = App.nowHm();
+  var waits = S.booths.filter(function (b) { return b.status !== 'stop'; }).map(function (b) { return b.queueEstimateMin; });
+  document.getElementById('wait').textContent = '約 ' + (waits.length ? Math.max.apply(null, waits) : 0) + ' 分';
+  var cols = document.getElementById('cols');
+  cols.style.gridTemplateColumns = 'repeat(' + S.booths.length + ', minmax(0, 1fr))';
+  document.documentElement.style.setProperty('--n', S.booths.length);
+  cols.innerHTML = S.booths.map(function (b) {
+    var cls, st, no = '—', sub = '', dim = false;
+    var c = calling(b.id);
+    if (b.status === 'stop') { cls = 'stopped'; st = '休止中'; }
+    else if (c) {
+      cls = b.status === 'prep' ? 'prep' : 'calling';
+      st = b.status === 'prep' ? 'まもなく再開' : 'お呼び出し中';
+      no = c.code; sub = c.people + '名・' + (c.slotTime ? c.slotTime + '枠' : '順番待ち');
+    } else if (b.status === 'prep') { cls = 'prep'; st = 'まもなく再開'; }
+    else if (b.current) { cls = 'playing'; st = '体験中'; no = b.current.code; dim = true; }
+    else { cls = 'idle'; st = 'ご案内できます'; }
+    if (flashUntil[b.id] > Date.now() && cls === 'calling') cls += ' flash';
+    var next = S.waiting.filter(function (t) { return t.boothId === b.id && t.status === 'waiting'; }).slice(0, 2);
+    return '<div class="col ' + cls + '">' +
+      '<div class="head"><b>ブース ' + App.esc(b.id) + '</b><span>' + App.esc(b.name) + '</span></div>' +
+      '<div class="main"><div class="state">' + st + '</div>' +
+        '<div class="no num ' + (dim ? 'dim' : '') + '">' + App.esc(no) + '</div>' +
+        '<div class="sub">' + App.esc(sub) + '</div></div>' +
+      '<div class="next"><small>次にお呼びする番号</small><div class="num">' +
+        next.map(function (t) { return '<span>' + App.esc(t.code) + '</span>'; }).join('') + '</div></div>' +
+    '</div>';
+  }).join('');
+}
+
+App.onState(function (s) {
+  S = s;
+  var calls = {};
+  var fresh = [];
+  s.waiting.forEach(function (t) {
+    if (t.status !== 'called') return;
+    calls[t.id] = t.calledAt;
+    if (seenCalls && seenCalls[t.id] !== t.calledAt) fresh.push(t);
+  });
+  seenCalls = calls;
+  fresh.forEach(function (t) { flashUntil[t.boothId] = Date.now() + 6000; });
+  render();
+  if (fresh.length && soundOn) {
+    App.chime();
+    var i = 0;
+    fresh.forEach(function (t) {
+      setTimeout(function () { speak(readNo(t.code) + 'のお客様、ブース' + t.boothId + 'へお越しください'); }, 1300 + (i++) * 4000);
+    });
+  }
+});
+setInterval(render, 5000);
+</script>
+</body>
+</html>
