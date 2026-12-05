@@ -27,6 +27,8 @@
   .booth .letter small { font-size: .7rem; font-weight: 400; }
   .booth .body { flex: 1; padding: .8rem 1rem; }
   .booth .name { font-size: 1.35rem; font-weight: 700; }
+  .fit { display: block; white-space: nowrap; overflow: hidden; min-width: 0; } /* 体験名は 1 行（fitNames で縮める） */
+  .booth .body, .sh .pb .nm, .s2 .picked .nm, .confirm .v { min-width: 0; } /* 横並びの中でも名前の幅を縮められるように */
   .booth .meta { font-size: .85rem; color: var(--muted); }
   .booth .meta b { color: var(--text); font-size: 1.2rem; }
   .booth .arrow { align-self: center; padding: 0 1rem; color: var(--muted); font-size: 1.4rem; }
@@ -307,12 +309,29 @@ function boothCard(b) {
   return '<button class="booth" data-booth="' + App.esc(b.id) + '" ' + (disabled ? 'disabled' : '') + '><span class="in">' +
     '<div class="letter"><small>ブース</small>' + App.esc(b.id) + '</div>' +
     '<div class="body">' +
-      '<div class="name">' + App.esc(b.name) + '</div>' + // 状態の札（体験中など）はお客さん向けには出さない
+      '<div class="name"><span class="fit">' + App.esc(b.name) + '</span></div>' + // 状態の札（体験中など）はお客さん向けには出さない
       '<div class="meta"><span>次の空き時間<b class="num">' + (nextFreeSlot(b.id) || '—') + '</b></span><span>順番待ち<b class="num">約' + b.queueEstimateMin + '分</b></span></div>' +
     '</div><div class="go">' + (disabled ? '休止中' : '選ぶ ›') + '</div></span></button>';
 }
 
-function render() {
+/** 体験名を 1 行で出す（入らないときは文字を少しずつ小さくする。最小は元の 55%） */
+function fitNames(root) {
+  var els = (root || document).querySelectorAll('.fit');
+  for (var i = 0; i < els.length; i++) {
+    var el = els[i];
+    el.style.fontSize = '';
+    var size = parseFloat(window.getComputedStyle(el).fontSize);
+    var min = size * 0.55;
+    while (el.scrollWidth > el.clientWidth + 1 && size > min) {
+      size -= 1;
+      el.style.fontSize = size + 'px';
+    }
+  }
+}
+
+function render() { renderMain(); fitNames(main); }
+
+function renderMain() {
   header();
   main.className = 's' + step;
   if (!App.isConfigured()) {
@@ -344,7 +363,7 @@ function render() {
     var slots = futureSlots(b.id);
     main.innerHTML =
       '<div class="picked"><div class="letter"><small>ブース</small>' + App.esc(b.id) + '</div>' +
-        '<div class="nm">' + App.esc(b.name) + '<small>1回 約' + S.config.experienceMinutes + '分・1〜' + S.config.capacity + '人</small></div></div>' +
+        '<div class="nm"><span class="fit">' + App.esc(b.name) + '</span><small>1回 約' + S.config.experienceMinutes + '分・1〜' + S.config.capacity + '人</small></div></div>' +
       '<h1>いつ体験しますか？</h1>' +
       '<button class="soon" id="soon"><div><div class="big">空いたらすぐ ›</div><div class="s">順番待ち。番号が呼出モニターに出たらお越しください</div></div>' +
       '<div class="est">目安<b class="num">約' + b.queueEstimateMin + '分</b></div></button>' +
@@ -392,7 +411,7 @@ function render() {
       '<h1>この内容で発行しますか？</h1>' +
       (confirmNote ? '<div class="note">' + App.esc(confirmNote) + '</div>' : '') +
       '<div class="confirm">' +
-        '<div class="r"><div class="k">体験</div><div class="v">ブース ' + App.esc(bb.id) + '<small>' + App.esc(bb.name) + '</small></div><button class="btn" data-edit="booth">変更</button></div>' +
+        '<div class="r"><div class="k">体験</div><div class="v">ブース ' + App.esc(bb.id) + '<small class="fit">' + App.esc(bb.name) + '</small></div><button class="btn" data-edit="booth">変更</button></div>' +
         '<div class="r"><div class="k">時間</div><div class="v num">' + (sel.type === 'slot' ? sel.slot + '〜' : '空いたらすぐ<small>順番待ち</small>') + '</div><button class="btn" data-edit="time">変更</button></div>' +
         '<div class="r"><div class="k">人数</div><div class="v num">' + sel.people + '人</div><button class="btn" data-edit="people">変更</button></div>' +
         '<div class="foot">' + gather + '</div></div>' +
@@ -467,7 +486,7 @@ function sheetBoothHtml() {
       var cur = b.id === sel.booth;
       return '<button class="pb' + (cur ? ' cur' : '') + '" data-booth="' + App.esc(b.id) + '"' + (stop ? ' disabled' : '') + '>' +
         '<div class="lt"><small>ブース</small>' + App.esc(b.id) + '</div>' +
-        '<div class="nm">' + App.esc(b.name) + '<small>' + (stop ? '休止中' : '順番待ち 約' + b.queueEstimateMin + '分・次の空き時間 ' + (nextFreeSlot(b.id) || '—')) + '</small></div>' +
+        '<div class="nm"><span class="fit">' + App.esc(b.name) + '</span><small>' + (stop ? '休止中' : '順番待ち 約' + b.queueEstimateMin + '分・次の空き時間 ' + (nextFreeSlot(b.id) || '—')) + '</small></div>' +
         '<div class="tag">' + (stop ? '休止中' : cur ? '選択中' : '選ぶ') + '</div></button>';
     }).join('') + '</div>';
 }
@@ -508,7 +527,9 @@ function sheetPeopleHtml() {
     '<button class="btn green big-btn" id="sh-ok">決定</button>';
 }
 
-function renderSheet() {
+function renderSheet() { renderSheetBody(); fitNames(document.getElementById('sheet')); }
+
+function renderSheetBody() {
   if (!sheet || !S || step !== 4) { closeSheet(); return; }
   var el = document.getElementById('sheet');
   if (!el) {
