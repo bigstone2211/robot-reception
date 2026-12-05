@@ -202,8 +202,7 @@
 <body>
 <header>
   <div>
-    <div class="ev" id="ev"></div>
-    <div class="tt">ロボット体験 整理券</div>
+    <div class="tt" id="ev">ロボット体験 整理券</div>
   </div>
   <div id="hdr-right" class="clock num"></div>
 </header>
@@ -278,7 +277,8 @@ function header() {
       return '<span class="' + (i + 2 === step ? 'on' : '') + '">' + s + '</span>';
     }).join('');
   }
-  document.getElementById('ev').textContent = S ? S.config.eventName : '';
+  // 上の見出しは 1 行だけ（催し名が「ロボット体験」なら「ロボット体験 整理券」）
+  document.getElementById('ev').textContent = ((S && S.config.eventName) || 'ロボット体験') + ' 整理券';
 }
 
 function maxPeople() {
@@ -331,7 +331,6 @@ function render() {
   if (step === 0) {
     main.innerHTML =
       '<h1>整理券を発行してください</h1>' +
-      '<div class="sub">1回 約' + S.config.experienceMinutes + '分・1〜' + S.config.capacity + '人</div>' +
       '<div class="booths">' + S.booths.map(function (b) { return boothCard(b); }).join('') + '</div>' +
       reservePanel();
     main.querySelectorAll('.booth').forEach(function (el) {
