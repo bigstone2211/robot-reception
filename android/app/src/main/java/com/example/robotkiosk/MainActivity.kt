@@ -189,7 +189,11 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         // USB 機器がつながったとき（USB_DEVICE_ATTACHED）にも呼ばれる
         if (::scanner.isInitialized) scanner.connect()
+        // 開発用（debug ビルドだけ）: adb で --ez renderTest true を付けて起動すると、テスト印刷の整理券を印刷せずに PNG に保存する
+        if (isDebuggable() && intent.getBooleanExtra("renderTest", false)) testPrint(saveOnly = true)
     }
+
+    private fun isDebuggable() = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
     /** 上のステータスバーと下のナビゲーションバーを隠す（ロックタスク中に出てきても、すぐ隠し直す） */
     @Suppress("DEPRECATION")
@@ -339,7 +343,7 @@ class MainActivity : Activity() {
     }
 
     /** テスト印刷。体験名は画面に出ている名前（いちばん長いもの）を使い、折り返しも確かめられるようにする */
-    private fun testPrint() {
+    private fun testPrint(saveOnly: Boolean = false) {
         val js = "(function(){try{var s=App.state();if(!s||!s.booths||!s.booths.length)return '';" +
             "var b=s.booths.slice().sort(function(a,c){return c.name.length-a.name.length;})[0];" +
             "return JSON.stringify({id:b.id,name:b.name,min:s.config.experienceMinutes});}catch(e){return '';}})()"
@@ -353,7 +357,12 @@ class MainActivity : Activity() {
                     data.getJSONObject("booth").put("name", b.getString("name")).put("minutes", b.optInt("min", 5))
                 }
             }
-            scope.launch { printJson(data.toString()) }
+            if (saveOnly) {
+                val bmp = TicketRenderer.render(data.toString())
+                val f = java.io.File(getExternalFilesDir(null), "ticket_test.png")
+                f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                android.util.Log.i("RobotKiosk", "ticket png ${bmp.width}x${bmp.height} -> $f")
+            } else scope.launch { printJson(data.toString()) }
         }
     }
 
