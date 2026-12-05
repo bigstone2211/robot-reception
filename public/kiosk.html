@@ -80,7 +80,7 @@
   .booths .booth .letter small { font-size: 1.3rem; margin-bottom: .4rem; }
   .booths .booth .body { display: flex; flex-direction: column; justify-content: center; padding: 1rem 1.6rem; }
   .booths .booth .name { font-size: 2.1rem; line-height: 1.2; margin-bottom: .6rem; } /* 長い体験名でも 2 行に収まるように */
-  .booths .badge { display: table; font-size: 1.2rem; padding: .15rem .7rem; margin: .4rem 0 0; border-radius: .35rem; } /* 名前の下に置く（長い文言でも崩れない） */
+  .booths .badge { font-size: 1.2rem; padding: .15rem .7rem; vertical-align: .5rem; margin-left: .6rem; border-radius: .35rem; }
   .booths .booth .meta { font-size: 1.3rem; }
   .booths .booth .meta span { display: block; margin-top: .3rem; }
   .booths .booth .meta b { font-size: 2.2rem; margin-left: .5rem; }
@@ -226,7 +226,7 @@ var confirmNote = '';   // 確認画面の上に出す短いお知らせ（人�
 var main = document.getElementById('main');
 function $(s) { return main.querySelector(s); }
 function booth(id) { return S.booths.filter(function (b) { return b.id === id; })[0]; }
-var STATE_LABEL = { running: 'ただいま体験中', idle: 'すぐ体験できます', prep: '準備中', stop: '休止中' };
+var STATE_LABEL = { running: '体験中', idle: '受付中', prep: '準備中', stop: '休止中' };
 var STATE_CLS = { running: 'playing', idle: 'idle', prep: 'prep', stop: 'stopped' };
 
 // ブースごとの時間枠
@@ -307,7 +307,7 @@ function boothCard(b) {
   return '<button class="booth" data-booth="' + App.esc(b.id) + '" ' + (disabled ? 'disabled' : '') + '><span class="in">' +
     '<div class="letter"><small>ブース</small>' + App.esc(b.id) + '</div>' +
     '<div class="body">' +
-      '<div class="name">' + App.esc(b.name) + '<span class="badge b-' + STATE_CLS[b.status] + '">' + STATE_LABEL[b.status] + '</span></div>' +
+      '<div class="name">' + App.esc(b.name) + '</div>' + // 状態の札（体験中など）はお客さん向けには出さない
       '<div class="meta"><span>次の空き時間<b class="num">' + (nextFreeSlot(b.id) || '—') + '</b></span><span>順番待ち<b class="num">約' + b.queueEstimateMin + '分</b></span></div>' +
     '</div><div class="go">' + (disabled ? '休止中' : '選ぶ ›') + '</div></span></button>';
 }
