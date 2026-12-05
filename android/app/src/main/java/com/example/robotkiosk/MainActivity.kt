@@ -68,6 +68,11 @@ class MainActivity : Activity() {
         set(v) { prefs.edit().putString("reserveUrl", v.trim()).apply() }
 
     /** QR リーダーのボーレート（USB-COM / CDC-ACM のリーダーでは実際には使われないことが多い） */
+    /** 整理券の印刷方式（"clear" = 見やすい画像（標準）/ "page" = 内蔵の文字で横並び / "line" = 内蔵の文字を 1 列 / "image" = 前の画像） */
+    private var printMode: String
+        get() = prefs.getString("printStyle", "clear") ?: "clear"
+        set(v) { prefs.edit().putString("printStyle", v).apply() }
+
     private var baud: Int
         get() = prefs.getInt("baud", 9600)
         set(v) { prefs.edit().putInt("baud", v).apply() }
@@ -190,7 +195,16 @@ class MainActivity : Activity() {
         // USB 機器がつながったとき（USB_DEVICE_ATTACHED）にも呼ばれる
         if (::scanner.isInitialized) scanner.connect()
         // 開発用（debug ビルドだけ）: adb で --ez renderTest true を付けて起動すると、テスト印刷の整理券を印刷せずに PNG に保存する
-        if (isDebuggable() && intent.getBooleanExtra("renderTest", false)) testPrint(saveOnly = true)
+        if (isDebuggable() && intent.getBooleanExtra("renderTest", false)) testPrint(saveOnly = true, mode = intent.getStringExtra("renderMode"))
+        // 開発用: --es testPrintMode page|line|image でその方式のテスト印刷を 1 枚出す（設定は変えない）
+        if (isDebuggable() && !intent.getBooleanExtra("renderTest", false)) intent.getStringExtra("testPrintMode")?.let { testPrint(mode = it) }
+        // 開発用: プリンターの機種・対応（GS I）を logcat に出す（印刷はしない）
+        if (isDebuggable() && intent.getBooleanExtra("printerInfo", false)) scope.launch {
+            for (n in intArrayOf(2, 67, 69)) {
+                val r = printer.raw(byteArrayOf(0x1D, 0x49, n.toByte()), 600)
+                android.util.Log.i("RobotKiosk", "GS I $n -> ${r.joinToString(" ") { "%02X".format(it) }} '${String(r, Charsets.ISO_8859_1).filter { it in ' '..'~' }}'")
+            }
+        }
     }
 
     private fun isDebuggable() = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
@@ -257,9 +271,14 @@ class MainActivity : Activity() {
         fun getConfig(): String = JSONObject().put("api", apiUrl).put("token", token).put("reserveUrl", reserveUrl).toString()
     }
 
-    private suspend fun printJson(json: String) {
+    private suspend fun printJson(json: String, mode: String? = null) {
         val result = try {
-            printer.print(TicketRenderer.render(json))
+            when (mode ?: printMode) {
+                "image" -> printer.print(TicketRenderer.render(json))
+                "line" -> printer.send(TicketText.build(json))
+                "page" -> printer.send(TicketText.buildPage(json))
+                else -> printer.print(TicketRenderer.renderClear(json))
+            }
         } catch (e: Exception) {
             UsbReceiptPrinter.Result.Error("整理券を作れませんでした: ${e.message}")
         }
@@ -297,6 +316,17 @@ class MainActivity : Activity() {
                 SerialQrReader.BAUDS.map { "$it bps" })
             setSelection(SerialQrReader.BAUDS.indexOf(baud).coerceAtLeast(0))
         }
+        val modeSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, listOf("見やすい画像（標準）", "内蔵文字・横並び", "内蔵文字・1列", "前の画像"))
+            setSelection(when (printMode) { "page" -> 1; "line" -> 2; "image" -> 3; else -> 0 })
+            // テスト印刷ですぐ試せるよう、選んだ時点で保存する
+            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(p: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                    printMode = when (pos) { 1 -> "page"; 2 -> "line"; 3 -> "image"; else -> "clear" }
+                }
+                override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
+            }
+        }
         val reconnect = Button(this).apply {
             text = "QR リーダーを再接続"
             setOnClickListener {
@@ -317,6 +347,12 @@ class MainActivity : Activity() {
             addView(TextView(context).apply { text = "スマホ予約サイトの URL（最初の画面に QR で出す）"; setPadding(0, 24, 0, 0) })
             addView(reserveInput)
             addView(info)
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(TextView(context).apply { text = "整理券の印刷方式" })
+                addView(modeSpinner)
+            })
             addView(scanInfo)
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -343,7 +379,7 @@ class MainActivity : Activity() {
     }
 
     /** テスト印刷。体験名は画面に出ている名前（いちばん長いもの）を使い、折り返しも確かめられるようにする */
-    private fun testPrint(saveOnly: Boolean = false) {
+    private fun testPrint(saveOnly: Boolean = false, mode: String? = null) {
         val js = "(function(){try{var s=App.state();if(!s||!s.booths||!s.booths.length)return '';" +
             "var b=s.booths.slice().sort(function(a,c){return c.name.length-a.name.length;})[0];" +
             "return JSON.stringify({id:b.id,name:b.name,min:s.config.experienceMinutes});}catch(e){return '';}})()"
@@ -358,11 +394,15 @@ class MainActivity : Activity() {
                 }
             }
             if (saveOnly) {
-                val bmp = TicketRenderer.render(data.toString())
+                val bmp = when (mode) {
+                    "page" -> TicketText.previewPage(data.toString())
+                    "image" -> TicketRenderer.render(data.toString())
+                    else -> TicketRenderer.renderClear(data.toString())
+                }
                 val f = java.io.File(getExternalFilesDir(null), "ticket_test.png")
                 f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
                 android.util.Log.i("RobotKiosk", "ticket png ${bmp.width}x${bmp.height} -> $f")
-            } else scope.launch { printJson(data.toString()) }
+            } else scope.launch { printJson(data.toString(), mode) }
         }
     }
 

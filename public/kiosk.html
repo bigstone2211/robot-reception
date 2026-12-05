@@ -331,7 +331,7 @@ function render() {
   if (step === 0) {
     main.innerHTML =
       '<h1>整理券を発行してください</h1>' +
-      '<div class="sub">1回 約' + S.config.experienceMinutes + '分・1〜' + S.config.capacity + '人　いまの状況も表示しています</div>' +
+      '<div class="sub">1回 約' + S.config.experienceMinutes + '分・1〜' + S.config.capacity + '人</div>' +
       '<div class="booths">' + S.booths.map(function (b) { return boothCard(b); }).join('') + '</div>' +
       reservePanel();
     main.querySelectorAll('.booth').forEach(function (el) {

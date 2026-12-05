@@ -47,7 +47,10 @@ class UsbReceiptPrinter(context: Context) {
 
     fun printerName(): String? = findPrinter()?.let { it.productName ?: "USB プリンター" }
 
-    suspend fun print(bitmap: Bitmap): Result = lock.withLock {
+    suspend fun print(bitmap: Bitmap): Result = send(buildJob(bitmap))
+
+    /** 組み立て済みの ESC/POS をそのまま送る（文字で印刷するとき。カットまで含めること） */
+    suspend fun send(data: ByteArray): Result = lock.withLock {
         val device = findPrinter() ?: return Result.Error("プリンターが見つかりません")
         if (!usb.hasPermission(device) && !requestPermission(device)) {
             return Result.Error("プリンターの使用が許可されませんでした")
@@ -57,7 +60,6 @@ class UsbReceiptPrinter(context: Context) {
             val conn = usb.openDevice(device) ?: return@withContext Result.Error("プリンターに接続できません")
             try {
                 if (!conn.claimInterface(intf, true)) return@withContext Result.Error("プリンターが使用中です")
-                val data = buildJob(bitmap)
                 var off = 0
                 while (off < data.size) {
                     val len = minOf(CHUNK, data.size - off)
@@ -72,6 +74,33 @@ class UsbReceiptPrinter(context: Context) {
             } finally {
                 conn.close()
             }
+        }
+    }
+
+    /** 開発用: 生の ESC/POS を送り、返事（あれば）を読む */
+    suspend fun raw(data: ByteArray, readMs: Int = 0): ByteArray = lock.withLock {
+        val device = findPrinter() ?: return ByteArray(0)
+        if (!usb.hasPermission(device) && !requestPermission(device)) return ByteArray(0)
+        withContext(Dispatchers.IO) {
+            val (intf, ep) = findBulkOut(device) ?: return@withContext ByteArray(0)
+            val inEp = (0 until intf.endpointCount).map { intf.getEndpoint(it) }
+                .firstOrNull { it.type == UsbConstants.USB_ENDPOINT_XFER_BULK && it.direction == UsbConstants.USB_DIR_IN }
+            val conn = usb.openDevice(device) ?: return@withContext ByteArray(0)
+            try {
+                conn.claimInterface(intf, true)
+                conn.bulkTransfer(ep, data, data.size, 5000)
+                val got = ByteArrayOutputStream()
+                if (readMs > 0 && inEp != null) {
+                    val buf = ByteArray(512)
+                    val end = System.currentTimeMillis() + readMs
+                    while (System.currentTimeMillis() < end) {
+                        val n = conn.bulkTransfer(inEp, buf, buf.size, 200)
+                        if (n > 0) got.write(buf, 0, n)
+                    }
+                }
+                conn.releaseInterface(intf)
+                got.toByteArray()
+            } finally { conn.close() }
         }
     }
 
@@ -132,8 +161,8 @@ class UsbReceiptPrinter(context: Context) {
             }
             y0 += h
         }
-        out.write(byteArrayOf(0x1B, 0x64, 0x04))               // ESC d 4  紙送り
-        out.write(byteArrayOf(0x1D, 0x56, 0x42, 0x00))         // GS V B 0  パーシャルカット
+        // GS V B 0: カット位置まで送ってパーシャルカット（前は ESC d 4 で 4 行余分に送っていた）
+        out.write(byteArrayOf(0x1D, 0x56, 0x42, 0x00))
         return out.toByteArray()
     }
 

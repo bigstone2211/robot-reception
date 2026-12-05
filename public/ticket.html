@@ -9,33 +9,26 @@
 <style>
   @page { size: 80mm auto; margin: 0; }
   body { background: #777; }
-  .paper { width: 80mm; margin: 16px auto; background: #fff; color: #000; padding: 2mm 4mm 4mm; }
+  .paper { width: 80mm; margin: 16px auto; background: #fff; color: #000; padding: 3mm 4mm 4mm; }
   @media print {
     body { background: #fff; }
     .paper { margin: 0; box-shadow: none; }
   }
-  .c { text-align: center; }
-  /* 紙を節約するため、番号・ブース・体験・人数（左）と QR（右）を横に並べる */
-  .head { display: table; width: 100%; }
-  .head > div { display: table-cell; vertical-align: baseline; }
-  .event { font-size: 9pt; }
-  .title { font-size: 11.5pt; font-weight: 800; text-align: right; white-space: nowrap; }
-  .dash { border-top: 1.5px dashed #000; margin: 1.2mm 0; }
+  /* 発券機（Posiflex）の整理券と同じ配置: 左に番号・ブース・体験・人数、右に QR */
+  .top { font-size: 9pt; margin-bottom: 2mm; }
   .main { display: table; width: 100%; }
   .main > div { display: table-cell; vertical-align: top; }
-  .label { font-size: 8.5pt; }
-  .no { font-size: 38pt; font-weight: 600; line-height: 1; letter-spacing: .02em; }
-  .band { background: #000; color: #fff; font-size: 13pt; font-weight: 700; padding: .6mm 0; text-align: center; margin: 1mm 0; }
-  table { width: 100%; font-size: 9.5pt; border-collapse: collapse; }
-  td { padding: .2mm 0; vertical-align: top; }
-  td:first-child { width: 9mm; font-size: 8.5pt; }
-  .side { width: 30.75mm; padding-left: 1mm; }
+  .no { font-size: 40pt; font-weight: 800; line-height: 1; margin-bottom: 1.5mm; }
+  .booth { font-size: 14pt; font-weight: 700; margin-bottom: 1mm; }
+  .line { font-size: 11pt; line-height: 1.3; }
+  .side { width: 30.75mm; text-align: center; }
   .qr { width: 30.75mm; } /* 41 セル（33 + 余白 4×2）× 0.75 mm（発券機の印刷とそろえる） */
   .qr svg { width: 100%; height: auto; display: block; }
-  .qrnote { font-size: 7.5pt; font-weight: 700; line-height: 1.25; }
-  .bottom td:first-child { width: 11mm; }
-  .notes { font-size: 8pt; line-height: 1.3; padding-left: 0; list-style: none; margin: .8mm 0 0; }
-  .notes li::before { content: "・"; }
+  .qrnote { font-size: 9pt; }
+  .come { font-size: 11.5pt; font-weight: 700; margin-top: 3mm; }
+  .when { font-size: 9.5pt; margin-top: 1.5mm; }
+  .notes { font-size: 8.5pt; line-height: 1.35; padding-left: 0; list-style: none; margin: 1mm 0 0; }
+  .notes li::before { content: "※"; }
 </style>
 </head>
 <body>
@@ -51,25 +44,22 @@
   if (!info) { el.textContent = '印刷する整理券がありません'; return; }
   var t = info.ticket;
   var peopleText = t.people + '人'; // 大人・子どもには分けず総数だけ
+  var come = t.slot && t.gatherAt ? t.gatherAt + ' までにブース ' + App.esc(t.booth) + ' の前へお越しください' : '番号が呼ばれたらブースへお越しください';
+  var issued = new Date(t.issuedAt);
+  var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+  var when = isNaN(issued.getTime()) ? App.esc(t.issuedText || '') :
+    pad2(issued.getMonth() + 1) + '/' + pad2(issued.getDate()) + ' ' + pad2(issued.getHours()) + ':' + pad2(issued.getMinutes());
   el.innerHTML =
-    '<div class="head"><div class="event">' + App.esc(info.eventName) + '</div>' +
-    '<div class="title">ロボット体験 整理券</div></div>' +
-    '<div class="dash"></div>' +
+    '<div class="top">' + App.esc(info.eventName || 'ロボット体験') + ' 整理券</div>' +
     '<div class="main"><div>' +
-    '<div class="c label">整理券番号</div>' +
-    '<div class="c no num">' + App.esc(t.no) + '</div>' +
-    '<div class="band">ブース ' + App.esc(t.booth) + '&nbsp;&nbsp;' + (t.slot ? App.esc(t.slot) + '〜' : '順番待ち') + '</div>' +
-    '<table>' +
-    '<tr><td>体験</td><td>' + App.esc(info.booth.name) + '（約' + info.booth.minutes + '分）</td></tr>' +
-    '<tr><td>人数</td><td>' + peopleText + '</td></tr>' +
-    '</table></div>' +
-    '<div class="side"><div class="qr">' + App.qrSvg(info.statusUrl) + '</div>' +
-    '<div class="c qrnote">呼出状況はこのQRからスマホでも確認できます</div></div></div>' +
-    '<div class="dash"></div>' +
-    '<table class="bottom">' +
-    '<tr><td>集合</td><td><b>' + (t.gatherAt ? t.gatherAt + ' までにブース前へ' : '番号が表示されたらブース前へ') + '</b></td></tr>' +
-    '<tr><td>発券</td><td>' + App.esc(t.issuedText) + '　' + ({ kiosk: '発券機', web: 'Web予約', staff: 'スタッフ' }[t.source] || '') + '</td></tr>' +
-    '</table>' +
+    '<div class="no num">' + App.esc(t.no) + '</div>' +
+    '<div class="booth">ブース ' + App.esc(t.booth) + '　' + (t.slot ? App.esc(t.slot) + '〜' : '順番待ち') + '</div>' +
+    '<div class="line">' + App.esc(info.booth.name) + '（約' + info.booth.minutes + '分）</div>' +
+    '<div class="line">' + peopleText + '</div>' +
+    '</div><div class="side"><div class="qr">' + App.qrSvg(info.statusUrl) + '</div>' +
+    '<div class="qrnote">呼出状況はこちら</div></div></div>' +
+    '<div class="come">' + come + '</div>' +
+    '<div class="when">' + when + '　' + ({ kiosk: '発券機', web: 'スマホ予約', staff: 'スタッフ' }[t.source] || '') + '</div>' +
     '<ul class="notes">' + (info.notes || []).map(function (n) { return '<li>' + App.esc(n) + '</li>'; }).join('') + '</ul>';
   if (q.get('print') === '1') setTimeout(function () { window.print(); }, 150);
 })();

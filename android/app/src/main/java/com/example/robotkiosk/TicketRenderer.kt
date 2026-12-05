@@ -220,4 +220,103 @@ object TicketRenderer {
             finish()
         }
     }
+
+    // ------------------------------------------------------------ 見やすい版（標準）
+    /**
+     * 印字できる幅（ドット）。PP-7600 は 540 ドットあたりから先を印字しないので、少し内側にする。
+     * 縮小せず、プリンターのドットそのままで描く（文字がにじまない）。
+     */
+    const val CLEAR_WIDTH = 528
+
+    /**
+     * スタッフ端末の整理券（B-001）と同じ見やすさの整理券。
+     * 左に大きい番号・ブースと時間・体験名・人数、右に QR。下に集合の案内、日時と発券場所、注意書き。
+     */
+    fun renderClear(json: String): Bitmap {
+        val info = JSONObject(json)
+        val t = info.getJSONObject("ticket")
+        val booth = info.getJSONObject("booth")
+        val slot = t.optString("slot").takeIf { it.isNotEmpty() && it != "null" }
+        val gather = t.optString("gatherAt").takeIf { it.isNotEmpty() && it != "null" }
+        val boothId = t.getString("booth")
+        val issued = SimpleDateFormat("MM/dd HH:mm", Locale.JAPAN).format(Date(t.getLong("issuedAt")))
+        val source = when (t.optString("source")) { "kiosk" -> "発券機"; "web" -> "スマホ予約"; else -> "スタッフ" }
+        val url = info.optString("statusUrl")
+        val W = CLEAR_WIDTH
+        val pad = 8f
+        val bmp = Bitmap.createBitmap(W, 1600, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp).apply { drawColor(Color.WHITE) }
+        val sans = Typeface.create("sans-serif", Typeface.NORMAL)
+        val sansBold = Typeface.create("sans-serif", Typeface.BOLD)
+        fun paint(size: Float, bold: Boolean = false) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK; textSize = size; typeface = if (bold) sansBold else sans
+        }
+        fun fit(p: Paint, text: String, max: Float, min: Float) { while (p.measureText(text) > max && p.textSize > min) p.textSize -= 1f }
+        fun wrap(p: Paint, text: String, max: Float): List<String> {
+            val lines = mutableListOf<String>(); var rest = text
+            while (rest.isNotEmpty()) {
+                var n = rest.length
+                while (n > 1 && p.measureText(rest, 0, n) > max) n--
+                lines += rest.substring(0, n); rest = rest.substring(n)
+            }
+            return lines
+        }
+        /** 文字を置く（top = 文字の上端）。次の上端を返す */
+        fun text(s: String, x: Float, top: Float, p: Paint, lineGap: Float = 0.3f): Float {
+            val fm = p.fontMetrics
+            c.drawText(s, x, top - fm.ascent * 0.92f, p) // ascent には上の余白が入るので少し詰める
+            return top + p.textSize * (1f + lineGap)
+        }
+
+        // 1 行目: 「<催し名> 整理券」
+        val ev = info.optString("eventName").ifEmpty { "ロボット体験" }
+        var y = text("$ev 整理券", pad, 16f, paint(24f).also { fit(it, "$ev 整理券", W - pad * 2, 14f) }, 0.9f)
+        val top = y
+
+        // 右: QR（1 セル 6 ドット・誤り訂正 M・四方に 4 セルの余白）と「呼出状況はこちら」
+        var colRight = W - pad
+        var rightBottom = top
+        if (url.isNotEmpty()) {
+            val hints = mapOf(EncodeHintType.MARGIN to 0, EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M)
+            val m = QRCodeWriter().encode(url, BarcodeFormat.QR_CODE, 0, 0, hints)
+            val quiet = QR_QUIET_CELLS * QR_DOT
+            val size = m.width * QR_DOT
+            val x0 = W - quiet - size
+            val y0 = top.toInt() + quiet - 8 // 上の余白の一部は 1 行目の下の空きと重ねる（文字はかからない）
+            val qp = Paint().apply { color = Color.BLACK; isAntiAlias = false }
+            for (yy in 0 until m.height) for (xx in 0 until m.width) if (m.get(xx, yy)) {
+                c.drawRect((x0 + xx * QR_DOT).toFloat(), (y0 + yy * QR_DOT).toFloat(),
+                    (x0 + (xx + 1) * QR_DOT).toFloat(), (y0 + (yy + 1) * QR_DOT).toFloat(), qp)
+            }
+            val cap = "呼出状況はこちら"
+            val cp = paint(24f)
+            rightBottom = text(cap, x0 + (size - cp.measureText(cap)) / 2, (y0 + size + quiet).toFloat(), cp, 0.2f)
+            colRight = (x0 - quiet - 12).toFloat()
+        }
+
+        // 左: 番号・ブースと時間・体験名・人数
+        val colW = colRight - pad
+        val no = t.getString("no")
+        val np = paint(110f, true).also { fit(it, no, colW, 48f) }
+        y = text(no, pad, y + 4f, np, 0.2f)
+        val bandText = "ブース $boothId　${slot?.let { "$it〜" } ?: "順番待ち"}"
+        y = text(bandText, pad, y, paint(36f, true).also { fit(it, bandText, colW, 20f) }, 0.45f)
+        val nameP = paint(28f)
+        val name = "${booth.optString("name")}（約${booth.optInt("minutes")}分）"
+        for (l in wrap(nameP, name, colW)) y = text(l, pad, y, nameP, 0.3f)
+        y = text("${t.getInt("people")}人", pad, y, paint(28f), 0.3f)
+        y = maxOf(y, rightBottom) + 28f
+
+        // 下（全幅）: 集合の案内（太字）、日時と発券場所、注意書き
+        val come = if (slot != null && gather != null) "$gather までにブース $boothId の前へお越しください" else "番号が呼ばれたらブースへお越しください"
+        val cp = paint(30f, true).also { fit(it, come, W - pad * 2, 22f) }
+        for (l in wrap(cp, come, W - pad * 2)) y = text(l, pad, y, cp, 0.35f)
+        y = text("$issued　$source", pad, y + 10f, paint(24f), 0.6f)
+        val notes = info.optJSONArray("notes")
+        if (notes != null && notes.length() > 0) {
+            val np2 = paint(21f)
+            for (i in 0 until notes.length()) for (l in wrap(np2, "※" + notes.getString(i), W - pad * 2)) y = text(l, pad, y, np2, 0.3f)
+        }
+        return Bitmap.createBitmap(bmp, 0, 0, W, (y + 12f).toInt().coerceAtMost(bmp.height))
+    }
 }
