@@ -126,6 +126,19 @@
   .ov .tt { font-size: 2.3rem; font-weight: 800; color: var(--navy); line-height: 1.35; }
   .ov .sb { font-size: 1.4rem; color: var(--text); margin-top: 1rem; line-height: 1.6; }
   /* 確認画面（この内容で発行しますか？）: 画面全体を使う。flex の gap は使わない（古い WebView） */
+  /* 発行しました（step 5）: 画面全体を使う */
+  .s5 h1 { font-size: 2.6rem; margin: .4rem 0 1rem; text-align: center; }
+  .s5 .done-big { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: stretch; background: #fff; border: 3px solid var(--navy); border-radius: 1rem; padding: 1.4rem 1.6rem; text-align: center; }
+  .s5 .done-big .lbl { font-size: 2rem; color: var(--muted); font-weight: 700; }
+  .s5 .done-big .no { font-size: 12.5rem; font-weight: 800; line-height: 1.05; color: var(--navy); margin: .2rem 0 .8rem; }
+  .s5 .done-big .bt { font-size: 2.2rem; font-weight: 800; margin-bottom: .8rem; }
+  .s5 .done-big .row { font-size: 2.6rem; font-weight: 800; margin-bottom: 1.2rem; }
+  .s5 .done-big .row .when { display: inline-block; background: var(--navy); color: #fff; padding: .2rem 1.2rem; border-radius: .5rem; margin-right: 1rem; }
+  .s5 .done-big .row .ppl { display: inline-block; border: 3px solid var(--navy); padding: .05rem 1rem; border-radius: .5rem; }
+  .s5 .done-big .come { font-size: 2rem; font-weight: 800; line-height: 1.45; background: #fff6cf; border: 2px solid var(--yellow); border-radius: .6rem; padding: .9rem 1rem; }
+  .s5 .info { font-size: 1.3rem; line-height: 1.5; margin-top: 1rem; text-align: center; padding: .9rem 1rem; }
+  .s5 .take { font-size: 2rem; padding: 1.4rem .6rem; white-space: nowrap; margin-top: 1rem; border-radius: .8rem; }
+  .s5 .back5 { width: 100%; margin-top: 1rem; font-size: 1.6rem; font-weight: 700; padding: 1.1rem; border: 3px solid var(--line); border-radius: .8rem; background: #fff; color: var(--navy); }
   .s4 h1 { font-size: 2.4rem; margin: .4rem 0 1rem; }
   .s4 .confirm { flex: 1; min-height: 0; display: flex; flex-direction: column; border-width: 2px; border-radius: .8rem; overflow: hidden; }
   .s4 .confirm .r { flex: 1; padding: .8rem 1.4rem; border-bottom: 2px solid #e3e7ee; }
@@ -430,14 +443,16 @@ function renderMain() {
     var g = App.gatherAt(t);
     main.innerHTML =
       '<h1>整理券を発行しました</h1>' +
-      '<div class="done-card"><div style="color:var(--muted)">あなたの番号</div>' +
+      '<div class="done-big">' +
+        '<div class="lbl">あなたの番号</div>' +
         '<div class="no num">' + App.esc(t.code) + '</div>' +
-        '<div class="band">ブース ' + App.esc(t.boothId) + '　' + (t.slotTime ? t.slotTime + '〜' : '順番待ち') + '　' + t.people + '人</div>' +
-        '<div style="margin-top:.6rem;font-size:.9rem">' + (g ? g + ' までにブース ' + App.esc(t.boothId) + ' の前へお越しください' : '番号が表示されたらブースへお越しください') + '</div></div>' +
-      '<div class="info">・番号は会場の呼出モニターに表示されます<br>・整理券の QR を読むと、スマホでも確認できます</div>' +
-      '<div class="spacer"></div>' +
+        '<div class="bt"><span class="fit">ブース ' + App.esc(t.boothId) + '　' + App.esc(App.boothName(t.boothId)) + '</span></div>' +
+        '<div class="row"><span class="when">' + (t.slotTime ? t.slotTime + '〜' : '順番待ち') + '</span><span class="ppl">' + t.people + '人</span></div>' +
+        '<div class="come">' + (g ? g + ' までに<br>ブース ' + App.esc(t.boothId) + ' の前へお越しください' : '番号が呼出モニターに表示されたら<br>ブースへお越しください') + '</div>' +
+      '</div>' +
+      '<div class="info">番号は会場の呼出モニターに出ます<br>整理券の QR を読むと、スマホでも確認できます</div>' +
       '<div class="take">下の取出口から整理券をお取りください ↓</div>' +
-      '<button class="back" id="back">最初の画面に戻る（<span id="left">' + (doneTimer ? doneLeft : DONE_SECONDS) + '</span>）</button>';
+      '<button class="back5" id="back">最初の画面に戻る（<span id="left">' + (doneTimer ? doneLeft : DONE_SECONDS) + '</span>）</button>';
     $('#back').onclick = reset;
   }
 }
